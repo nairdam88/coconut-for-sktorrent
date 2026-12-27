@@ -101,61 +101,10 @@ const all = {
       other: ["The server refused, too many requests.", "Wait a few minutes. Coconut goes on without it for now."],
     },
   },
-  hu: {
-    bar: {
-      unknown: () => "még nem tudjuk, a szerver indulása óta nem volt kérés.",
-      ok: (x) => `rendesen válaszol, utoljára ekkor: ${x.at}.`,
-      limited: (x) => x.left ? `elutasít, ${x.since} óta. A Coconut ennyi idő múlva kérdezhet újra: ${x.left}. A valódi vége nem ismert.` : `utoljára ekkor utasított el: ${x.at}. Hogy most is elutasít-e, nem tudni, nyomd meg az Ellenőrzést.`,
-      refused: (x) => `nem engedett be, ekkor: ${x.at}. Hogy meddig tart, nem mondta meg.`,
-    },
-    checkTitle: "Elutasít most az SKTorrent?", checkAbout: "Csak gombnyomásra kérdez, egyetlen kis kéréssel. Amíg az SKTorrent elutasít, nem küld semmit.", check: "Ellenőrzés", checking: "Ellenőrzés folyamatban...", again: (x) => `Próbáld újra ${x} után.`,
-    guest: "Belépés nélkül", login: (n) => (n ? `${n}. belépés` : "A te belépéseddel"),
-    health: {
-      ok: ["Nem, az SKTorrent rendesen válaszol."],
-      limited: ["Igen, az SKTorrent most elutasít: túl sok a kérés.", "A Coconut vár, és nem küld semmit."],
-      used: ["Nem ellenőrizte. A Coconut elhasználta a saját kereséseit erre a percre.", "Ez nem azt jelenti, hogy az SKTorrent elutasít."],
-      refused: ["Igen, az SKTorrent nem enged be.", "Ez lehet tiltás. Nyisd meg az SKTorrentet böngészőben, és nézd meg, mit ír."],
-      broken: ["Az SKTorrent hibás.", "Ez nem tiltás, próbáld később."],
-      odd: ["Az SKTorrent válaszolt, de torrentek nélkül.", "Nyisd meg az SKTorrentet böngészőben, és nézd meg, mit ír. Lehet tiltás vagy karbantartás."],
-      slow: ["Az SKTorrent nem válaszolt időben.", "Próbáld később."],
-      down: ["Nem lehet csatlakozni az SKTorrenthez.", "Ellenőrizd az internetet, vagy az SKTorrent nem működik."],
-    },
-    about: "Az utolsó keresések, és hogy miért nem lett találat. Csak a memóriában vannak, újraindításkor eltűnnek.", onlyBad: "Csak a sikertelenek", keep: "Ennyit őriz meg", off: "Kikapcsolva", back: "Beállítások",
-    down: "A szerver nem válaszol.", empty: "Még nincs semmi. Nyiss meg egy filmet vagy epizódot a Stremióban.", noBad: "Nincs sikertelen keresés.", isOff: "A naplózás ki van kapcsolva.",
-    shown: (n) => `Megjelenített: ${n}`, none: "Nincs találat", play: "Lejátszás", next: "Következő epizód", more: "Lépések",
-    why: { limit: "A keresést az SKTorrent limitje állította meg. Próbáld újra egy perc múlva.", names: "A Wikidata nem válaszol, ezért hiányoznak a cseh és szlovák címek. Próbáld később.", noname: "Ennek a műsornak a címét nem sikerült kideríteni.", error: "A keresés nem fejeződött be. Próbáld újra egy perc múlva.", nothing: "Az SKTorrenten nincs ilyen.", title: "Csak más műsorok torrentjei kerültek elő.", episode: "A műsor megvan, de ez az epizód nincs.", inside: "A megtalált csomagokban nincs benne ez az epizód.", files: "Csak olyan csomag van, amelyet még nem olvasott be. Próbáld egy perc múlva; SKTorrent-belépés is kell hozzá.", settings: "Van torrent, de a beállításaid mindet elrejtették." },
-    err: { busy: "elfogyott a percenkénti keresés", limited: "az SKTorrent szerint túl sok a kérés", slow: "nem válaszolt időben", down: "nem lehet csatlakozni", later: "a többit még olvassa", login: "SKTorrent-belépés kell hozzá" },
-    step: { wikidata: "Wikidata", tmdb: "TMDB", tvdb: "TVDB", realdebrid: "Real-Debrid", names: "Címek", search: "Keresés", title: "Egyezik a cím", film: "Ez film", year: "Egyezik az év", episode: "Egyezik az epizód", torbox: "TorBox", files: "Beolvasott csomagok", inside: "Benne van az epizód", words: "Tiltott szavak", adult: "18+ elrejtése", lang: "Csak ezek a nyelvek", res: "Felbontás", size: "Legnagyobb méret", seeds: "Legkevesebb seeder", ready: "Csak a kész (cached)", most: "Legtöbb találat" },
-    of: (n, of) => `${n} / ${of}`, found: (n) => `${n} torrent`,
-    state: { link: "Elindult.", rad: "Várólistán van, mert a TorBox megtelt. Magától elindul, ha felszabadul egy hely.", nove: "Hozzáadva, forrást keres.", subor: "Nem talált forrást. Lépj be az SKTorrentre a beállításokban.", hlada: "Senki sem osztja ezt a torrentet.", pridany: "Hozzáadva.", busy: "Letöltés alatt.", nofile: "Ez az epizód nincs a torrentben.", refused: "A Real-Debrid nem fogadja el ezt a torrentet.", failed: "Nem sikerült." },
-    helps: "Mi segít: ", limitTitle: "Limit", times: (n) => `${n} alkalommal az elmúlt percekben`, wait: (n) => `Várakozás: ${n < 90 ? `${n} mp` : `${Math.round(n / 60)} perc`}.`,
-    limit: {
-      guest: [(n) => `Belépés nélkül percenként csak ${n} keresés lehet, és ez elfogyott.`, "Lépj be az SKTorrentre a beállításokban, akkor több keresés lehet. Vagy várj egy percet."],
-      account: [(n) => `Percenként ${n} keresés lehet, és ez elfogyott.`, "Várj egy percet. Ha többen használjátok a Coconutot, legyen mindenkinek saját SKTorrent-belépése."],
-      own: [(n) => `Ez a szerver percenként ${n} keresést enged, és ez elfogyott.`, "Várj egy percet. A limitet a szerveren a SEARCH_LIMIT adja meg."],
-      guest429: ["Az SKTorrent elutasította: túl sok kérés belépés nélkül.", "Lépj be az SKTorrentre a beállításokban. Belépés nélkül mindenkinek közös a limitje, a szerveren futó más addonokkal is."],
-      account429: ["Az SKTorrent elutasította: túl sok kérés ezzel a belépéssel.", "Elég várni, a Coconut utána magától folytatja. Ha ismétlődik, ne használd ugyanezt a belépést egyszerre más addonban is."],
-      own429: ["Az SKTorrent elutasította: túl sok a kérés.", "A szerveren be van állítva a SEARCH_LIMIT. Csökkentsd vagy töröld."],
-      login: ["Túl sok belépési próbálkozás az SKTorrentre.", "Várj 10 percet, és ellenőrizd a nevet és a jelszót."],
-      list: ["Egy lista még nem töltődött be, mert elfogytak a keresések az SKTorrenten.", "Nyisd meg újra egy perc múlva. SKTorrent-belépéssel gyorsabb."],
-      tbrate: ["A TorBox elutasította: túl sok a kérés.", "Várj néhány percet. Ha ismétlődik, kapcsold ki a következő epizód előkészítését. Az ugyanezt a kulcsot használó más alkalmazások is számítanak."],
-      tbmonth: ["Elfogyott a TorBox-csomagod havi kerete.", "Várd meg a következő hónapot, vagy válassz nagyobb csomagot."],
-      tbcool: ["A TorBox csak szünet után enged új torrentet hozzáadni.", "Próbáld később. A TorBox-fiókod mutatja, mennyi van még hátra."],
-      tbactive: ["A TorBoxban minden letöltési hely foglalt.", "Várd meg, amíg valami befejeződik, vagy törölj valamit a TorBoxban."],
-      tbsize: ["A torrent nagyobb, mint amit a TorBox-csomagod enged.", "Válassz kisebbet, vagy állíts be legnagyobb méretet a beállításokban."],
-      rdrate: ["A Real-Debrid elutasította: túl sok a kérés.", "Várj néhány percet. Az ugyanezt a kulcsot használó más alkalmazások is számítanak."],
-      rdactive: ["A Real-Debridben túl sok torrent töltődik egyszerre.", "Várd meg, amíg valami befejeződik, vagy törölj valamit a Real-Debridben."],
-      rdtraffic: ["Elfogyott az adatkereted a Real-Debridben.", "Nézd meg a Real-Debrid-fiókodat. Addig próbálj másik torrentet."],
-      rdfair: ["A Real-Debrid korlátozott a túl sok használat miatt.", "Nézd meg a Real-Debrid-fiókodat, és próbáld később."],
-      names: ["A Wikidata elutasította: túl sok a kérés. Hiányozhat néhány cseh és szlovák cím.", "Elég várni. Segít a saját TMDB-kulcs is a beállításokban, a címek ott is megvannak."],
-      other: ["A szerver elutasította: túl sok a kérés.", "Várj néhány percet. A Coconut addig nélküle folytatja."],
-    },
-  },
 };
-// Slovak, or the language chosen on the settings page. /debug?lang=hu is in Hungarian.
-let lang = new URLSearchParams(location.search).get("lang");
-try { lang ||= localStorage.getItem("page"); } catch { /* private window */ }
-if (!Object.hasOwn(all, lang)) lang = "sk";
+// Slovak, or English when it was chosen on the settings page
+let lang = "sk";
+try { if (localStorage.getItem("page") === "en") lang = "en"; } catch { /* private window */ }
 const t = all[lang];
 let data = null, version = "", drawn = "";
 const open = new Set();

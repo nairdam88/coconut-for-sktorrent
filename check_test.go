@@ -175,6 +175,6 @@ func TestCheckOnlyAtHome(t *testing.T) {
 	want(t, len(w.calls), 0)
 	page, _ := os.ReadFile("web/debug.js")
 	for _, state := range []string{"ok", "limited", "used", "refused", "broken", "odd", "slow", "down"} {
-		want(t, []any{state, strings.Count(string(page), "\n      "+state+": [\"")}, "["+state+" 3]")
+		want(t, []any{state, strings.Count(string(page), "\n      "+state+": [\"")}, "["+state+" 2]")
 	}
 }

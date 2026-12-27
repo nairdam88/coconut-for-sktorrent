@@ -164,7 +164,7 @@ type fake func(*http.Request) *http.Response
 
 func (f fake) RoundTrip(r *http.Request) (*http.Response, error) { return f(r), nil }
 
-// The page has an explanation and an advice for every limit, in all three languages.
+// The page has an explanation and an advice for every limit, in both languages.
 func TestPageExplainsLimits(t *testing.T) {
 	page, _ := os.ReadFile("web/debug.js")
 	why := []string{"guest", "account", "own", "guest429", "account429", "own429", "login", "list", "tbrate", "names", "other"}
@@ -175,6 +175,6 @@ func TestPageExplainsLimits(t *testing.T) {
 		why = append(why, x)
 	}
 	for _, x := range why {
-		want(t, []any{x, strings.Count(string(page), "\n      "+x+": [")}, "["+x+" 3]")
+		want(t, []any{x, strings.Count(string(page), "\n      "+x+": [")}, "["+x+" 2]")
 	}
 }
