@@ -338,7 +338,7 @@ $("exclude").oninput = () => { options.exclude = wordList(); drawWords(); touch(
 [...withKey, "user", "password"].forEach((k) => { $(k).oninput = touch; });
 withKey.forEach((k) => { $(`${k}Change`).onclick = () => { changing[k] = true; drawAccounts(); $(k).focus(); }; });
 $("logout").onclick = () => { loggingOut = true; drawAccounts(); touch(); };
-document.querySelectorAll("[data-page]").forEach((b) => { b.onclick = () => { if (options.page !== b.dataset.page) { translateLook(options.page, b.dataset.page); options.page = b.dataset.page; draw(); touch(); } }; });
+document.querySelectorAll("[data-page]").forEach((b) => { b.onclick = () => { if (options.page !== b.dataset.page) { translateLook(options.page, b.dataset.page); options.page = b.dataset.page; try { localStorage.setItem("page", options.page); } catch { /* private window */ } draw(); touch(); } }; });
 
 $("form").onsubmit = async (e) => {
   e.preventDefault();
@@ -385,10 +385,16 @@ fetch("/api/update").then((r) => r.json()).then(({ mine, version, current }) => 
   if (info.suggested?.length) suggested = info.suggested;
   if (matchMedia("(max-width: 960px)").matches) $("preview").open = false;
   $("debug").hidden = !info.home;
-  if (!(navigator.languages || []).some((l) => /^(sk|cs)/.test(l))) options.page = "en";
+  let chosenPage = ""; // Slovak until somebody chooses English, then their choice in this browser
+  try { chosenPage = localStorage.getItem("page") || ""; } catch { /* private window */ }
+  if (chosenPage === "en") options.page = "en";
   if (token) {
     const r = await fetch(`/api/settings/${token}`);
-    if (r.ok) take(await r.json());
+    if (r.ok) {
+      take(await r.json());
+      if (["sk", "en"].includes(chosenPage) && chosenPage !== options.page) { translateLook(options.page, chosenPage); options.page = chosenPage; dirty = true; }
+      try { localStorage.setItem("page", options.page); } catch { /* private window */ }
+    }
     else { token = ""; message = "link"; }
   }
   draw();

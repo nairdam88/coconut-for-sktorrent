@@ -100,7 +100,7 @@ Stačia prvé 4 kroky, všetko pod nimi je voliteľné.
 
 Coconut is an addon for Stremio and Nuvio that finds Czech and Slovak films and shows on SKTorrent. It plays them through TorBox, Real-Debrid or P2P.
 
-Download the file for your system from [Releases](../../releases/latest), run it and open http://localhost:7100/configure. The settings page is in English too.
+Download the file for your system from [Releases](../../releases/latest), run it and open http://localhost:7100/configure. The settings page starts in Slovak, press English at the top.
 
 Can't find a torrent? Turn on "Results in Stremio search" and search for `skt-` and the torrent ID.
 

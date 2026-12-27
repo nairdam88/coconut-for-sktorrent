@@ -152,7 +152,11 @@ const all = {
     },
   },
 };
-const lang = (navigator.languages || []).map((l) => l.slice(0, 2)).map((l) => (l === "cs" ? "sk" : l)).find((l) => all[l]) || "en", t = all[lang];
+// Slovak, or the language chosen on the settings page. /debug?lang=hu is in Hungarian.
+let lang = new URLSearchParams(location.search).get("lang");
+try { lang ||= localStorage.getItem("page"); } catch { /* private window */ }
+if (!Object.hasOwn(all, lang)) lang = "sk";
+const t = all[lang];
 let data = null, version = "", drawn = "";
 const open = new Set();
 
