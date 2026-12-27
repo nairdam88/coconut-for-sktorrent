@@ -11,7 +11,7 @@ const texts = {
     res: { "2160p": "4K", "1080p": "1080p", "720p": "720p", sd: "SD a neuvedené" },
     why: { words: "zakázané slovo", lang: "jazyk", res: "rozlíšenie", size: "veľkosť", seeds: "málo seederov", ready: "nie je cached", most: "nad počet" }, nothing: "Nič by sa neukázalo.",
     catalogs: { skt_movies_trending: ["Populárne filmy", "Práve teraz ich zdieľa najviac ľudí."], skt_movies_new: ["Nové filmy", "Naposledy pridané."], skt_movies_popular: ["Najsťahovanejšie filmy", "Najviac stiahnutí za celý čas."], skt_series_trending: ["Populárne seriály", "Práve teraz ich zdieľa najviac ľudí."], skt_series_new: ["Nové seriály", "Naposledy pridané."], skt_series_popular: ["Najsťahovanejšie seriály", "Najviac stiahnutí za celý čas."], skt_docs_trending: ["Populárne dokumenty", "Práve teraz ich zdieľa najviac ľudí."], skt_docs: ["Nové dokumenty", "Naposledy pridané."], skt_docs_popular: ["Najsťahovanejšie dokumenty", "Najviac stiahnutí za celý čas."], skt_kids: ["Rozprávky", "Práve teraz ich zdieľa najviac ľudí."], skt_kids_series: ["Detské seriály", "Animované, naposledy pridané."], skt_sport: ["Šport", "Naposledy pridaný."] },
-    service: { torbox: ["TorBox", "TorBox torrenty stiahne a prehrá za teba. Je to platená služba."], realdebrid: ["Real-Debrid", "Real-Debrid torrenty stiahne a prehrá za teba. Je to platená služba."], p2p: ["P2P", "Bez platenej služby. Stremio sťahuje priamo od ľudí a tí vidia tvoju IP adresu."] },
+    service: { torbox: ["TorBox", "TorBox torrenty stiahne a prehrá za teba. Je to platená služba. Odporúčame ho, lebo spoľahlivo ukáže, čo je už pripravené (cached) a prehrá sa hneď.", "odporúčame"], realdebrid: ["Real-Debrid", "Real-Debrid torrenty stiahne a prehrá za teba. Je to platená služba."], p2p: ["P2P", "Bez platenej služby. Stremio sťahuje priamo od ľudí a tí vidia tvoju IP adresu."] },
     hours: (n) => `Každých ${n} hodín`, home: "Úvod a Discover", discover: "Len Discover",
     update: { sure: "Neuložené zmeny na tejto stránke sa stratia. Pokračovať?", loading: "Sťahuje sa nová verzia…", restart: "Coconut sa spúšťa znova…", busy: "Aktualizácia už beží.", none: "Novšia verzia už nie je. Obnov stránku.",
       write: "Coconut nemôže zapisovať do svojho priečinka. Stiahni si novú verziu z GitHubu.", download: "Novú verziu sa nepodarilo stiahnuť. Skús to neskôr.", sum: "Stiahnutý súbor je poškodený, nič sa nezmenilo. Skús to znova.",
@@ -27,7 +27,7 @@ const texts = {
     res: { "2160p": "4K", "1080p": "1080p", "720p": "720p", sd: "SD and unknown" },
     why: { words: "blocked word", lang: "language", res: "resolution", size: "size", seeds: "few seeders", ready: "not cached", most: "over the limit" }, nothing: "Nothing would be shown.",
     catalogs: { skt_movies_trending: ["Popular films", "Shared by the most people right now."], skt_movies_new: ["New films", "Added most recently."], skt_movies_popular: ["Most downloaded films", "Most downloads of all time."], skt_series_trending: ["Popular shows", "Shared by the most people right now."], skt_series_new: ["New shows", "Added most recently."], skt_series_popular: ["Most downloaded shows", "Most downloads of all time."], skt_docs_trending: ["Popular documentaries", "Shared by the most people right now."], skt_docs: ["New documentaries", "Added most recently."], skt_docs_popular: ["Most downloaded documentaries", "Most downloads of all time."], skt_kids: ["Fairy tales", "Shared by the most people right now."], skt_kids_series: ["Kids' shows", "Animated, added most recently."], skt_sport: ["Sport", "Added most recently."] },
-    service: { torbox: ["TorBox", "TorBox downloads the torrents and plays them for you. It is a paid service."], realdebrid: ["Real-Debrid", "Real-Debrid downloads the torrents and plays them for you. It is a paid service."], p2p: ["P2P", "No paid service. Stremio downloads straight from people and they see your IP address."] },
+    service: { torbox: ["TorBox", "TorBox downloads the torrents and plays them for you. It is a paid service. Recommended, because it reliably shows what is ready (cached) and plays at once.", "recommended"], realdebrid: ["Real-Debrid", "Real-Debrid downloads the torrents and plays them for you. It is a paid service."], p2p: ["P2P", "No paid service. Stremio downloads straight from people and they see your IP address."] },
     hours: (n) => `Every ${n} hours`, home: "Home and Discover", discover: "Only Discover",
     update: { sure: "Unsaved changes on this page will be lost. Continue?", loading: "Downloading the new version…", restart: "Coconut is starting again…", busy: "An update is already running.", none: "There is no newer version any more. Reload the page.",
       write: "Coconut cannot write to its own folder. Download the new version from GitHub.", download: "The new version could not be downloaded. Try again later.", sum: "The downloaded file is damaged, nothing was changed. Try again.",
@@ -150,8 +150,8 @@ function drawWords() {
 
 function drawService() {
   const now = options.service;
-  $("service").replaceChildren(...Object.entries(t().service).map(([id, [name]]) => {
-    const b = el("button", { type: "button", textContent: name, onclick: () => { options.service = id; drawService(); drawMarks(); $("service").querySelector("[aria-pressed=true]").focus(); touch(); } });
+  $("service").replaceChildren(...Object.entries(t().service).map(([id, [name, , tag]]) => {
+    const b = el("button", { type: "button", onclick: () => { options.service = id; drawService(); drawMarks(); $("service").querySelector("[aria-pressed=true]").focus(); touch(); } }, name, ...(tag ? [el("span", { className: "tag", textContent: tag })] : []));
     b.setAttribute("aria-pressed", id === now);
     return b;
   }));

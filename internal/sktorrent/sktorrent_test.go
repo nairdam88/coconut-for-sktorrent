@@ -13,7 +13,7 @@ import (
 
 func TestDetails(t *testing.T) {
 	d := parseDetails([]byte(fakenet.DetailsPage(`<b>Chata</b><br>Jazyk: česky<br>Titulky: žádné<br>Komedie<br>Česko, 2026, 90 min<br>Režie: Jana Nová, Petr Malý<br>Scénář: Iva Krátká<br>Kamera: Kto Vie<br>Hrají: Eva Stará, Jan Mladý<br><a href=x>https://www.csfd.cz/film/1-chata/prehled/</a><br><img src=x><br>` + fakenet.Story)))
-	testkit.Want(t, *d, "{"+fakenet.Story+" Česko 2026 58 90 min [Komedie Drama] [Jana Nová Petr Malý] [Iva Krátká] [Eva Stará Jan Mladý] { Chata (2026)(CZ)[1080p] = CSFD 58%  [] 0 -1} []}")
+	testkit.Want(t, *d, "{"+fakenet.Story+" Česko 2026 58 90 min [Komedie Drama] [Jana Nová Petr Malý] [Iva Krátká] [Eva Stará Jan Mladý] { Chata (2026)(CZ)[1080p] = CSFD 58%  [] 0 -1} [] 0}")
 	testkit.Want(t, parseDetails([]byte("<html></html>")) == nil, true)
 	d = parseDetails([]byte(fakenet.DetailsPage("Jazyk: CZ<br>Titulky: CZ Forced ke stažení, CZ full, SK full, EN full, a ještě pár dalších jazyků")))
 	testkit.Want(t, d.Story, "")
@@ -21,6 +21,22 @@ func TestDetails(t *testing.T) {
 	testkit.Want(t, links.Story, fakenet.Story)
 	d = parseDetails([]byte(fakenet.DetailsPage("USA&nbsp; 2026 &nbsp;140 min<br>Režie: Jana Nová<br>" + fakenet.Story)))
 	testkit.Want(t, []any{d.CSFD, d.Country, d.Length, d.Director, d.Story == fakenet.Story}, "[58 USA 140 min [Jana Nová] true]")
+}
+
+func TestQualityFromMediaInfo(t *testing.T) {
+	for info, want := range map[string]int{
+		"Width : 640 pixels<br />\r\nHeight : 480 pixels<br />":                                          torrent.SD,
+		"Width: 1 436 pixels <br />\r\nHeight: 1 080 pixels <br />":                                      torrent.HD1080,
+		"Width : 1&nbsp;920 pixels<br />\r\nHeight : 800 pixels<br />":                                   torrent.HD1080,
+		"Width : 1 280 pixels<br />\r\nHeight : 536 pixels<br />":                                        torrent.HD720,
+		"Width : 3 840 pixels<br />\r\nHeight : 1 600 pixels<br />\r\nOriginal width : 640 pixels":       torrent.UHD4K,
+		"Original width : 640 pixels<br />\r\nWidth : 1 920 pixels<br />\r\nHeight : 1 080 pixels<br />": torrent.HD1080,
+		"Width : 640 pixels<br />":   torrent.UnknownQuality,
+		"Bandwidth : 9 pixels<br />": torrent.UnknownQuality,
+	} {
+		d := parseDetails([]byte(fakenet.DetailsPage("Film<br />\r\nVideo<br />\r\n" + info)))
+		testkit.Want(t, fmt.Sprint(info, d.Quality), fmt.Sprint(info, want))
+	}
 }
 
 // Real pages, when they are at hand: PAGES=folder go test -run RealPages -v

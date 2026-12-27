@@ -52,6 +52,9 @@ type limits struct {
 // SearchLimit replaces both numbers when it is not negative; 0 means no limit.
 var SearchLimit = -1
 
+// FilesGap is the pause between two pages or files of an account. Tests make it shorter.
+var FilesGap = 2 * time.Second
+
 func newLimits(perWindow int) *limits {
 	if SearchLimit >= 0 {
 		perWindow = SearchLimit
@@ -59,6 +62,6 @@ func newLimits(perWindow int) *limits {
 	p := &fetch.Pause{}
 	return &limits{
 		Search: &fetch.Limiter{Max: perWindow, Window: 65 * time.Second, Gap: 500 * time.Millisecond, Pause: p},
-		Files:  &fetch.Limiter{Gap: 2 * time.Second, Pause: p},
+		Files:  &fetch.Limiter{Gap: FilesGap, Pause: p},
 	}
 }

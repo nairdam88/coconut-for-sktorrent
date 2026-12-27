@@ -122,6 +122,21 @@ var (
 	LangRe  = regexp.MustCompile(`(?i)\b(?:CZ|SK|EN)\b`)
 )
 
+// QualityOf tells the resolution from the size of the picture. Films are cut to many shapes (1920x800, 1436x1080), so either side is enough.
+func QualityOf(width, height int) int {
+	switch {
+	case width <= 0 || height <= 0:
+		return UnknownQuality
+	case width >= 3000 || height >= 1700:
+		return UHD4K
+	case width >= 1800 || height >= 1000:
+		return HD1080
+	case width >= 1200 || height >= 700:
+		return HD720
+	}
+	return SD
+}
+
 func Quality(name string) int {
 	t := text.Fold(name)
 	has := func(list ...string) bool {

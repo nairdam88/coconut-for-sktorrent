@@ -34,6 +34,7 @@ func start(t *testing.T, w *fakenet.World) tester { return startOn(t, w, w) }
 // startOn is a server with another internet.
 func startOn(t *testing.T, w *fakenet.World, internet http.RoundTripper) tester {
 	dir := t.TempDir()
+	sktorrent.FilesGap = time.Millisecond
 	st, err := settings.Open(dir)
 	testkit.Want(t, err, nil)
 	a := newApp(st, internet)

@@ -44,6 +44,7 @@ type app struct {
 	discover   *catalog.Discover
 	seen       *seen
 	journal    *journal.Journal
+	pictures   pictures
 	id         string // lets the page check that an address leads to this very server
 }
 
@@ -106,6 +107,7 @@ func (a *app) offers(ctx context.Context, set settings.Settings, r titles.Reques
 	if set.Service == "p2p" { // nothing is ever ready there
 		set.ReadyOnly = false
 	}
+	notes = append(notes, a.pictures.fill(ctx, a.skt, set, list)...)
 	list, why := choose(list, set.Options)
 	return list, title, append(notes, why...), nil
 }

@@ -19,6 +19,7 @@ type Details struct {
 	Genres, Director, Writer, Cast     []string
 	Torrent                            torrent.Result // its name, category and size
 	Files                              []torrent.File
+	Quality                            int // the real resolution, from the MediaInfo that people paste there
 }
 
 var (
@@ -41,6 +42,8 @@ var (
 	wholeSizeRe = regexp.MustCompile(`(?is)<td[^>]*>Velikost:</td>\s*<td[^>]*>(.*?)</td>`)
 	filesRe     = regexp.MustCompile(`(?is)id="files">(.*?)</table>`)
 	fileRe      = regexp.MustCompile(`(?is)<td[^>]*>([^<]+)</td>\s*<td[^>]*>([^<]+)</td>\s*(?:<tr|</tr|$)`)
+	widthRe     = regexp.MustCompile(`(?m)^\s*Width\s*:\s*(\d[\d \x{a0}]{1,7}?)\s*pixels`) // "1 920 pixels"
+	heightRe    = regexp.MustCompile(`(?m)^\s*Height\s*:\s*(\d[\d \x{a0}]{1,7}?)\s*pixels`)
 	commaRe     = regexp.MustCompile(`\s*[,/]\s*`)
 )
 
@@ -61,6 +64,7 @@ func parseDetails(b []byte) *Details {
 	}
 	d := &Details{}
 	d.Torrent, d.Files = parseTorrentPage(page)
+	d.Quality = torrent.QualityOf(pixels(widthRe, page), pixels(heightRe, page))
 	if genres != nil {
 		for _, g := range strings.Split(text.HTMLText(genres[1]), ",") {
 			if g = strings.TrimSpace(g); g != "" && len(g) < 40 {
@@ -108,6 +112,14 @@ func parseDetails(b []byte) *Details {
 		d.Story = string(r[:2500])
 	}
 	return d
+}
+
+func pixels(re *regexp.Regexp, page string) int {
+	m := re.FindStringSubmatch(strings.ReplaceAll(page, "&nbsp;", " "))
+	if m == nil {
+		return 0
+	}
+	return text.Atoi(strings.NewReplacer(" ", "", "\u00a0", "").Replace(m[1]))
 }
 
 func parseTorrentPage(page string) (r torrent.Result, files []torrent.File) {

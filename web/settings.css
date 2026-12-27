@@ -62,6 +62,7 @@ button:hover:not(:disabled), .button:hover { background: var(--ink); color: var(
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; align-content: start; }
 input + .chips { margin-top: 10px; }
+.tag { margin-left: 8px; padding: 3px 7px 0; background: #7fd8c8; color: #00251f; font-size: 14px; font-weight: 700; }
 .chips [aria-pressed=true] { background: var(--c); color: var(--on); border-color: var(--ink); font-weight: 700; }
 
 .order { list-style: none; }
