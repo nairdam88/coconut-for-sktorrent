@@ -32,6 +32,19 @@ type Account struct {
 
 func (a Account) OK() bool { return a.UID != "" && a.Pass != "" }
 
+var cookieRe = regexp.MustCompile(`^[\w%.+/=-]{1,200}$`)
+
+// Clean is for a login from a file: only what can be a cookie, so nothing else gets into a request.
+func (a Account) Clean() Account {
+	if !cookieRe.MatchString(a.UID) || !cookieRe.MatchString(a.Pass) {
+		return Account{}
+	}
+	if a.Name = strings.TrimSpace(a.Name); a.Name == "" || len(a.Name) > 100 {
+		a.Name = a.UID
+	}
+	return a
+}
+
 func (a Account) Key() string {
 	if !a.OK() {
 		return ""

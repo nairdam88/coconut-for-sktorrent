@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -152,4 +153,63 @@ func TestInfoForOwnAddress(t *testing.T) {
 	}
 	testkit.Want(t, info(false), "local-ip.medicmobile.org 7543 7100")
 	testkit.Want(t, info(true), "<nil> <nil> <nil>")
+}
+
+func TestImport(t *testing.T) {
+	x := start(t, &fakenet.World{})
+	defaults, _ := json.Marshal(settings.Defaults().Clean())
+	for _, c := range []struct {
+		body   string
+		status int
+		want   map[string]any
+	}{
+		{`{"options":{"service":"p2p","minSeeds":5,"exclude":["CAM"],"res":["1080p"]}}`, 200, map[string]any{"service": "p2p", "minSeeds": 5.0, "exclude": []any{"CAM"}, "res": []any{"1080p"}}},
+		{`{"options":{"service":"other","sort":["nonsense"],"minSeeds":-4,"lang":null,"catalogs":null,"exclude":null,"torbox":"secret"}}`, 200, map[string]any{"service": "torbox", "sort": []any{}, "minSeeds": 0.0, "lang": []any{}, "catalogs": []any{}, "exclude": []any{}}},
+		{`{"options":{"sort":"text"}}`, 400, nil},
+		{`no`, 400, nil},
+	} {
+		status, out := x.post("/api/import", c.body)
+		testkit.Want(t, status, c.status)
+		if c.want == nil {
+			continue
+		}
+		var want map[string]any
+		json.Unmarshal(defaults, &want) // the rest is as usual
+		for k, v := range c.want {
+			want[k] = v
+		}
+		a, _ := json.Marshal(out["options"])
+		b, _ := json.Marshal(want)
+		testkit.Want(t, string(a), string(b)) // null would break the page, so the text is compared
+	}
+}
+
+func TestBackupWithKeys(t *testing.T) {
+	x := start(t, &fakenet.World{})
+	token := x.profile(nil)
+	status, keys := x.post("/api/export-keys", `{"token":"`+token+`"}`)
+	testkit.Want(t, fmt.Sprint(status, keys), "200 map[account:map[name:me pass:hash uid:7] torbox:good]")
+	status, _ = x.post("/api/export-keys", `{"token":"`+testkit.Hash("a")+`"}`)
+	testkit.Want(t, status, 404)
+	for name, value := range map[string]string{"X-Forwarded-For": "8.8.8.8", "Content-Type": "text/plain"} { // from the internet, from another website
+		r, _ := http.NewRequest("POST", x.url+"/api/export-keys", strings.NewReader(`{"token":"`+token+`"}`))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set(name, value)
+		res, err := http.DefaultClient.Do(r)
+		testkit.Want(t, err, nil)
+		b, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		testkit.Want(t, []any{res.StatusCode >= 400, strings.Contains(string(b), "good")}, "[true false]")
+	}
+
+	// Another server takes them from the file.
+	y := start(t, &fakenet.World{})
+	status, out := y.post("/api/settings", `{"options":{},"torbox":"good","account":{"uid":"7","pass":"hash","name":"me"}}`)
+	testkit.Want(t, []any{status, out["torbox"], out["account"]}, "[200 true me]")
+	set, _ := y.app.store.Get(out["token"].(string))
+	testkit.Want(t, []any{set.TorBox, set.Account}, "[good {7 hash me}]")
+	for _, bad := range []string{`{"uid":"7; x=1","pass":"hash"}`, `{"uid":"7","pass":"a\r\nX: y"}`, `{"uid":"7"}`} {
+		status, out = y.post("/api/settings", `{"options":{},"account":`+bad+`}`)
+		testkit.Want(t, fmt.Sprint(status, out), "422 map[error:login]")
+	}
 }

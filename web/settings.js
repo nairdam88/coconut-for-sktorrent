@@ -11,8 +11,9 @@ const texts = {
     res: { "2160p": "4K", "1080p": "1080p", "720p": "720p", sd: "SD a neuvedené" },
     why: { words: "zakázané slovo", lang: "jazyk", res: "rozlíšenie", size: "veľkosť", seeds: "málo seederov", ready: "nie je cached", most: "nad počet" }, nothing: "Nič by sa neukázalo.",
     catalogs: { skt_movies_trending: ["Populárne filmy", "Práve teraz ich zdieľa najviac ľudí."], skt_movies_new: ["Nové filmy", "Naposledy pridané."], skt_movies_popular: ["Najsťahovanejšie filmy", "Najviac stiahnutí za celý čas."], skt_series_trending: ["Populárne seriály", "Práve teraz ich zdieľa najviac ľudí."], skt_series_new: ["Nové seriály", "Naposledy pridané."], skt_series_popular: ["Najsťahovanejšie seriály", "Najviac stiahnutí za celý čas."], skt_docs_trending: ["Populárne dokumenty", "Práve teraz ich zdieľa najviac ľudí."], skt_docs: ["Nové dokumenty", "Naposledy pridané."], skt_docs_popular: ["Najsťahovanejšie dokumenty", "Najviac stiahnutí za celý čas."], skt_kids: ["Rozprávky", "Práve teraz ich zdieľa najviac ľudí."], skt_kids_series: ["Detské seriály", "Animované, naposledy pridané."], skt_sport: ["Šport", "Naposledy pridaný."] },
-    service: { torbox: ["TorBox", "TorBox torrenty stiahne a prehrá za teba. Je to platená služba. Odporúčame ho, lebo spoľahlivo ukáže, čo je už pripravené (cached) a prehrá sa hneď.", "odporúčame"], realdebrid: ["Real-Debrid", "Real-Debrid torrenty stiahne a prehrá za teba. Je to platená služba."], p2p: ["P2P", "Bez platenej služby. Stremio sťahuje priamo od ľudí a tí vidia tvoju IP adresu."] },
+    service: { torbox: ["TorBox", "TorBox torrenty stiahne a prehrá za teba. Je to platená služba. Odporúčame ho, lebo spoľahlivo ukáže, čo je už pripravené (cached) a prehrá sa hneď.", "odporúčané"], realdebrid: ["Real-Debrid", "Real-Debrid torrenty stiahne a prehrá za teba. Je to platená služba."], p2p: ["P2P", "Bez platenej služby. Stremio sťahuje priamo od ľudí a tí vidia tvoju IP adresu."] },
     hours: (n) => `Každých ${n} hodín`, home: "Úvod a Discover", discover: "Len Discover",
+    imported: "Nastavenia zo súboru sú na stránke. Skontroluj ich a ulož.", notOurs: "Toto nie je súbor s nastaveniami Coconutu.", importFailed: "Súbor sa nepodarilo načítať, nič sa nezmenilo.", keysFailed: "Kľúče sa nepodarilo získať, súbor sa neuložil.", keysNone: "Žiadne kľúče ani prihlásenie ešte nie sú uložené, súbor je bez nich.",
     update: { sure: "Neuložené zmeny na tejto stránke sa stratia. Pokračovať?", loading: "Sťahuje sa nová verzia…", restart: "Coconut sa spúšťa znova…", busy: "Aktualizácia už beží.", none: "Novšia verzia už nie je. Obnov stránku.",
       write: "Coconut nemôže zapisovať do svojho priečinka. Stiahni si novú verziu z GitHubu.", download: "Novú verziu sa nepodarilo stiahnuť. Skús to neskôr.", sum: "Stiahnutý súbor je poškodený, nič sa nezmenilo. Skús to znova.",
       start: "Nová verzia sa na tomto systéme nespustí. Ostáva tá, ktorú máš.", gone: "Coconut sa neozýva. Spusti ho znova. Ak to nepomôže, predošlá verzia je vedľa neho, súbor s koncovkou .old.", any: "Aktualizácia sa nepodarila, nič sa nezmenilo." },
@@ -29,6 +30,7 @@ const texts = {
     catalogs: { skt_movies_trending: ["Popular films", "Shared by the most people right now."], skt_movies_new: ["New films", "Added most recently."], skt_movies_popular: ["Most downloaded films", "Most downloads of all time."], skt_series_trending: ["Popular shows", "Shared by the most people right now."], skt_series_new: ["New shows", "Added most recently."], skt_series_popular: ["Most downloaded shows", "Most downloads of all time."], skt_docs_trending: ["Popular documentaries", "Shared by the most people right now."], skt_docs: ["New documentaries", "Added most recently."], skt_docs_popular: ["Most downloaded documentaries", "Most downloads of all time."], skt_kids: ["Fairy tales", "Shared by the most people right now."], skt_kids_series: ["Kids' shows", "Animated, added most recently."], skt_sport: ["Sport", "Added most recently."] },
     service: { torbox: ["TorBox", "TorBox downloads the torrents and plays them for you. It is a paid service. Recommended, because it reliably shows what is ready (cached) and plays at once.", "recommended"], realdebrid: ["Real-Debrid", "Real-Debrid downloads the torrents and plays them for you. It is a paid service."], p2p: ["P2P", "No paid service. Stremio downloads straight from people and they see your IP address."] },
     hours: (n) => `Every ${n} hours`, home: "Home and Discover", discover: "Only Discover",
+    imported: "The settings from the file are on the page. Check them and save.", notOurs: "This is not a file with Coconut settings.", importFailed: "The file could not be read, nothing was changed.", keysFailed: "The keys could not be read, the file was not saved.", keysNone: "No keys or login are saved yet, the file is without them.",
     update: { sure: "Unsaved changes on this page will be lost. Continue?", loading: "Downloading the new version…", restart: "Coconut is starting again…", busy: "An update is already running.", none: "There is no newer version any more. Reload the page.",
       write: "Coconut cannot write to its own folder. Download the new version from GitHub.", download: "The new version could not be downloaded. Try again later.", sum: "The downloaded file is damaged, nothing was changed. Try again.",
       start: "The new version does not start on this system. The one you have stays.", gone: "Coconut does not answer. Start it again. If that does not help, the previous version is beside it, the file ending with .old.", any: "The update failed, nothing was changed." },
@@ -39,7 +41,7 @@ const withKey = ["torbox", "realdebrid", "tmdb", "tvdb"];
 const switches = ["anonymous", "trackers", "langOnly", "readyOnly", "hideAdult", "nextEpisode", "searchRow"];
 const numbers = ["minSeeds", "maxPerRes", "maxResults", "catalogHours"];
 let token = (location.pathname.match(/^\/u\/([0-9a-f]{32})\//) || [])[1] || "";
-let options, info, keys = {}, account = "", changing = {}, loggingOut = false, dirty = false, message = "";
+let options, info, keys = {}, account = "", changing = {}, loggingOut = false, dirty = false, message = "", fileAccount = null; // fileAccount: a login from a backup, saved with the rest
 const t = () => texts[options.page];
 
 document.querySelectorAll("[data-en]").forEach((e) => { e.dataset.sk = e.textContent; });
@@ -343,7 +345,7 @@ $("ownSize").oninput = () => { options.maxSize = Number($("ownSize").value) || 0
 $("exclude").oninput = () => { options.exclude = wordList(); drawWords(); touch(); };
 [...withKey, "user", "password"].forEach((k) => { $(k).oninput = touch; });
 withKey.forEach((k) => { $(`${k}Change`).onclick = () => { changing[k] = true; drawAccounts(); $(k).focus(); }; });
-$("logout").onclick = () => { loggingOut = true; drawAccounts(); touch(); };
+$("logout").onclick = () => { loggingOut = true; fileAccount = null; drawAccounts(); touch(); };
 document.querySelectorAll("[data-page]").forEach((b) => { b.onclick = () => { if (options.page !== b.dataset.page) { translateLook(options.page, b.dataset.page); options.page = b.dataset.page; try { localStorage.setItem("page", options.page); } catch { /* private window */ } draw(); touch(); } }; });
 
 $("form").onsubmit = async (e) => {
@@ -353,6 +355,7 @@ $("form").onsubmit = async (e) => {
   const body = { token, options };
   withKey.forEach((k) => { if ($(k).value.trim() || changing[k] && k.startsWith("t") && k !== "torbox") body[k] = $(k).value.trim(); });
   if (loggingOut) body.logout = true;
+  if (fileAccount) body.account = fileAccount;
   if ($("user").value && $("password").value) Object.assign(body, { user: $("user").value, password: $("password").value });
   $("save").disabled = true;
   $("save").textContent = t().saving;
@@ -364,7 +367,7 @@ $("form").onsubmit = async (e) => {
       history.replaceState(null, "", `/u/${token}/configure`);
       withKey.forEach((k) => { $(k).value = ""; });
       $("user").value = $("password").value = "";
-      loggingOut = dirty = false; changing = {};
+      loggingOut = dirty = false; changing = {}; fileAccount = null;
       message = "saved";
       draw();
     } else message = got.error || "any";
@@ -372,6 +375,62 @@ $("form").onsubmit = async (e) => {
   status();
   const at = $("status").getBoundingClientRect();
   if (at.top < 0 || at.bottom > innerHeight) $("status").scrollIntoView({ block: "center" });
+};
+
+/* ---- Backup: the options as they are on the page now. Keys and logins only when ticked: the server gives them just for that, and only at home. ---- */
+const say = (key, bad) => { $("importStatus").textContent = key ? t()[key] : ""; $("importStatus").classList.toggle("bad", !!bad); };
+$("withKeys").onchange = () => { const on = $("withKeys").checked; $("withKeysRow").classList.toggle("warned", on); $("noKeys").hidden = on; };
+async function backupKeys() {
+  let got = {};
+  if (token) {
+    const r = await fetch("/api/export-keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
+    if (!r.ok) throw new Error(r.status);
+    got = await r.json();
+  }
+  withKey.forEach((k) => { if ($(k).value.trim()) got[k] = $(k).value.trim(); }); // typed, not saved yet
+  if (loggingOut) delete got.account;
+  if (fileAccount) got.account = fileAccount;
+  return got;
+}
+const addonName = "Coconut for SKTorrent";
+$("export").onclick = async () => {
+  let secrets = null;
+  say("");
+  if ($("withKeys").checked) {
+    try { secrets = await backupKeys(); } catch { return say("keysFailed", true); }
+    if (!Object.keys(secrets).length) { secrets = null; say("keysNone"); }
+  }
+  const now = new Date(), two = (n) => String(n).padStart(2, "0");
+  const time = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}_${two(now.getHours())}-${two(now.getMinutes())}-${two(now.getSeconds())}`; // Windows allows no colons
+  const file = new Blob([`${JSON.stringify({ addon: addonName, version: info.version, exported: now.toISOString(), options, ...(secrets && { keys: secrets }) }, null, 2)}\n`], { type: "application/json" });
+  const a = el("a", { href: URL.createObjectURL(file), download: `${addonName.toLowerCase().replaceAll(" ", "-")}_${time}${secrets ? "_with-keys" : ""}.json` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
+$("import").onclick = () => $("importFile").click();
+$("importFile").onchange = async () => {
+  const [file] = $("importFile").files;
+  if (!file) return;
+  try {
+    let got = null;
+    try { got = file.size < 60000 ? JSON.parse(await file.text()) : null; } catch { /* no JSON */ }
+    if (got?.addon !== addonName || !got.options || typeof got.options !== "object") return say("notOurs", true);
+    const r = await fetch("/api/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ options: got.options }) });
+    if (!r.ok) return say(r.status === 400 ? "notOurs" : "importFailed", true);
+    options = (await r.json()).options;
+    const secrets = got.keys && typeof got.keys === "object" ? got.keys : {};
+    withKey.forEach((k) => { if (typeof secrets[k] === "string" && secrets[k].trim()) { $(k).value = secrets[k].trim(); changing[k] = true; } });
+    if (typeof secrets.account?.uid === "string" && typeof secrets.account.pass === "string") {
+      fileAccount = { uid: secrets.account.uid, pass: secrets.account.pass, name: String(secrets.account.name || secrets.account.uid) };
+      account = fileAccount.name;
+      loggingOut = false;
+      $("user").value = $("password").value = "";
+    }
+    try { localStorage.setItem("page", options.page); } catch { /* private window */ }
+    draw();
+    touch();
+    say("imported", false);
+  } catch { say("importFailed", true); } finally { $("importFile").value = ""; } // the same file can be picked again
 };
 
 function take(got) { token = got.token; options = got.options; keys = got; account = got.account; }
@@ -410,7 +469,7 @@ $("updateNow").onclick = async () => {
   options = info.defaults;
   if (info.suggested?.length) suggested = info.suggested;
   if (matchMedia("(max-width: 960px)").matches) $("preview").open = false;
-  $("debug").hidden = !info.home;
+  $("debug").hidden = $("withKeysRow").hidden = !info.home;
   let chosenPage = ""; // Slovak until somebody chooses English, then their choice in this browser
   try { chosenPage = localStorage.getItem("page") || ""; } catch { /* private window */ }
   if (chosenPage === "en") options.page = "en";

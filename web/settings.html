@@ -181,6 +181,17 @@
     <ol class="order" id="details"></ol>
   </section>
 
+  <section class="blue">
+    <h3><span data-en="Backup">Záloha</span></h3>
+    <div class="row"><div><label data-en="Settings in a file">Nastavenia v súbore</label>
+      <p id="noKeys" data-en="Keys and logins are not in the file, so you can share it. On another server you fill them in again.">Kľúče a prihlásenia v súbore nie sú, takže ho môžeš poslať aj iným. Na inom serveri ich vyplníš znova.</p></div>
+      <div><div class="buttons"><button type="button" id="export" data-en="Export">Exportovať</button><button type="button" id="import" data-en="Import">Importovať</button></div>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
+        <p id="importStatus" role="status"></p></div></div>
+    <div class="row switch" id="withKeysRow" hidden><label for="withKeys" data-en="Include keys and logins">Pridať kľúče a prihlásenie</label><input type="checkbox" id="withKeys">
+      <p id="keysWarning" data-en="Careful: the file will contain your keys and your SKTorrent login. Whoever has it can use your accounts. Keep it only for yourself.">Pozor: v súbore budú tvoje kľúče a prihlásenie na SKTorrent. Kto ho má, môže používať tvoje účty. Nechaj si ho len pre seba.</p></div>
+  </section>
+
   <section id="debug" class="blue" hidden>
     <h3><span>Debug</span></h3>
     <div class="row"><div><label data-en="Something not found or not playing?">Niečo sa nenašlo alebo nehrá?</label><p data-en="See what Coconut searched for, what it found and why something was hidden.">Pozri si, čo Coconut hľadal, čo našiel a prečo niečo skryl.</p></div><div><a class="button" href="/debug" data-en="Open debug">Otvoriť debug</a></div></div>

@@ -12,6 +12,7 @@ Vychádza z addonu [Cz-SkTorrent-Stremio-Addon](https://github.com/Judzim/Cz-SkT
 - **Zoznamy na domovskej obrazovke.** Nové, populárne a najsťahovanejšie filmy, seriály a dokumenty, k tomu rozprávky a šport.
 - **Filtre a zoradenie.** Jazyk, kvalita, veľkosť, seederi, slová, ktoré nechceš vidieť.
 - **Výsledky podľa teba.** Zmeníš si poradie, text aj emoji.
+- **Záloha nastavení.** Uložíš si ich do súboru a načítaš inde. Kľúče a prihlásenie v ňom nie sú, kým ich sám nepridáš.
 - **Debug.** Povie, prečo sa niečo nenašlo a čo pomôže. Jedným tlačidlom zistíš, či ťa SKTorrent práve neodmieta.
 
 Prečo Go? Je ľahký na pamäť aj procesor (na mojom serveri asi 15 MB RAM, keď nič nerobí) a je to jeden súbor pre Windows, Linux aj Mac. Nič netreba inštalovať.

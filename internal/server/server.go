@@ -63,6 +63,8 @@ func (a *app) handler() http.Handler {
 	mux.HandleFunc("GET /api/settings/{token}", a.getSettings)
 	mux.HandleFunc("POST /api/settings", a.saveSettings)
 	mux.HandleFunc("POST /api/preview", a.preview)
+	mux.HandleFunc("POST /api/import", importSettings)
+	mux.HandleFunc("POST /api/export-keys", a.exportKeys)
 	mux.HandleFunc("GET /manifest.json", a.manifest)
 	mux.HandleFunc("GET /u/{token}/manifest.json", a.manifest)
 	mux.HandleFunc("GET /u/{token}/catalog/{kind}/{id}", a.catalogRoute)
@@ -258,7 +260,7 @@ func (a *app) info(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, out)
 }
 
-// view is what the page gets: never the key or the login itself, only whether they are there.
+// view is what the page gets: never the key or the login itself, only whether they are there. Only exportKeys gives them out.
 func view(token string, s settings.Settings) map[string]any {
 	return map[string]any{"token": token, "options": s.Options, "torbox": s.TorBox != "", "realdebrid": s.RealDebrid != "", "tmdb": s.TMDB != "", "tvdb": s.TVDB != "", "account": s.Account.Name}
 }
@@ -282,6 +284,42 @@ func readJSON(w http.ResponseWriter, r *http.Request, out any) bool {
 	return true
 }
 
+// exportKeys gives the saved keys and the SKTorrent login for a backup file, when the person ticks it.
+// Only at home: who has just the link from the player must not get them through the internet.
+func (a *app) exportKeys(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Token string }
+	if !fromHome(r) {
+		http.NotFound(w, r)
+		return
+	}
+	if !readJSON(w, r, &in) { // another website cannot send this type
+		return
+	}
+	set, ok := a.store.Get(in.Token)
+	if !ok {
+		reply(w, http.StatusNotFound, map[string]string{"error": "link"})
+		return
+	}
+	out := map[string]any{}
+	for k, v := range map[string]string{"torbox": set.TorBox, "realdebrid": set.RealDebrid, "tmdb": set.TMDB, "tvdb": set.TVDB} {
+		if v != "" {
+			out[k] = v
+		}
+	}
+	if set.Account.OK() {
+		out["account"] = set.Account
+	}
+	reply(w, 200, out)
+}
+
+// importSettings checks the options from a file and gives them back for the page to show. Nothing is saved, the person presses Save.
+func importSettings(w http.ResponseWriter, r *http.Request) {
+	in := struct{ Options settings.Options }{settings.Defaults()} // what an older file lacks stays as usual
+	if readJSON(w, r, &in) {
+		reply(w, 200, map[string]any{"options": in.Options.Clean()})
+	}
+}
+
 func (a *app) saveSettings(w http.ResponseWriter, r *http.Request) {
 	fail := func(status int, code string) { reply(w, status, map[string]string{"error": code}) }
 	in := struct {
@@ -292,6 +330,7 @@ func (a *app) saveSettings(w http.ResponseWriter, r *http.Request) {
 		TMDB, TVDB *string
 		User       string
 		Password   string
+		Account    *sktorrent.Account // from a backup file
 		Logout     bool
 	}{Options: settings.Defaults()}
 	if !readJSON(w, r, &in) {
@@ -324,6 +363,12 @@ func (a *app) saveSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Logout {
 		set.Account = sktorrent.Account{}
+	}
+	if in.Account != nil {
+		if set.Account = in.Account.Clean(); !set.Account.OK() {
+			fail(http.StatusUnprocessableEntity, "login")
+			return
+		}
 	}
 	if in.User != "" && in.Password != "" {
 		account, err := a.skt.SignIn(ctx, in.User, in.Password)

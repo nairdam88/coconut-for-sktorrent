@@ -111,6 +111,9 @@ aside { position: sticky; top: 20px; grid-column: 2; grid-row: 2 / span 2; }
 .buttons:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; }
 .buttons > * { flex: 1 1 auto; font-weight: 700; }
 .small { font-size: 16px; }
+#importStatus:not(:empty) { margin-top: 12px; padding: 10px 14px 7px; background: #7fd8c8; color: #00251f; font-weight: 700; }
+.warned #keysWarning { padding: 10px 14px 7px; font-weight: 700; }
+.warned #keysWarning, #importStatus.bad { background: #ff9fb0; color: #3a0813; }
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 32px; max-width: 1200px; margin: 0 auto; padding: 0 24px 40px; }
 
 /* Quick setup: the four steps under each other, all of them the same box */
