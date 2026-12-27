@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coconut: Debug</title>
+<link rel="icon" href="/web/icon-64.png">
+<link rel="stylesheet" href="/web/settings.css">
+</head>
+<body class="debug">
+<main>
+  <div class="top">
+    <div><h1>Debug</h1><p id="about"></p></div>
+    <label class="tick"><input type="checkbox" id="onlyBad"><span id="onlyBadText"></span></label>
+    <label class="keep"><span id="keepText"></span><select id="keep"></select></label>
+    <a class="button" id="back" href="/configure"></a>
+  </div>
+  <p id="state" role="status"></p>
+  <section class="check">
+    <div><h2 id="checkTitle"></h2><p id="checkAbout"></p></div>
+    <button type="button" id="check"></button>
+    <ul id="checked" role="status"></ul>
+  </section>
+  <div id="list"></div>
+  <div id="known"></div>
+</main>
+<script src="/web/debug.js"></script>
+</body>
+</html>

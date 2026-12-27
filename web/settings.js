@@ -1,0 +1,417 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const texts = {
+  sk: {
+    create: "Vytvoriť odkaz", save: "Uložiť zmeny", saved: "Uložené", saving: "Ukladá sa…", any: "Bez obmedzenia", own: "Vlastná", up: "Vyššie", down: "Nižšie",
+    ok: "Adresa funguje.", bad: "Z tohto zariadenia sa na adresu nedá dostať.", http: "Adresa nemá https, Stremio ani Nuvio ju neprijmú.", wait: "Overuje sa…", other: "Na tejto adrese odpovedá iný server.", local: "Túto adresu vidí len samotný server. Zadaj jeho IP adresu v sieti.", wrong: "Zadaj IP adresu alebo doménu.",
+    lan: "Domáca sieť", here: "Táto stránka", adviceIp: (p) => `Skontroluj IP adresu. Ak je správna, port ${p} môže blokovať firewall, alebo router blokuje mená, ktoré vedú na domáce adresy (DNS rebind).`, adviceTail: "Na tomto zariadení musí byť zapnutý Tailscale.", adviceDomain: (p) => `Skontroluj doménu, jej https certifikát a či proxy posiela na tento server, port ${p}.`, copied: "Skopírované", copy: "Kopírovať odkaz", dirty: "Zmeny ešte nie sú uložené.",
+    err: { noKey: "V kroku 1 chýba kľúč.", noLogin: "V kroku 2 chýba meno alebo heslo.", torbox: "TorBox tento kľúč neprijal.", realdebrid: "Real-Debrid tento kľúč neprijal.", tmdb: "TMDB tento kľúč neprijalo.", tvdb: "TVDB tento kľúč neprijalo.", login: "SKTorrent neprijal meno alebo heslo.", sktorrent: "SKTorrent teraz neodpovedá, skús to o minútu.", link: "Tento odkaz server nepozná.", any: "Nepodarilo sa uložiť." },
+    moved: "Nastavenia sú prenesené. Skontroluj ich a vytvor odkaz.",
+    lang: { sk: ["Slovenčina", ""], cz: ["Čeština", ""], en: ["Angličtina", "Aj torrenty bez uvedeného jazyka."], multi: ["Viac jazykov", "Prednosť má torrent s viacerými jazykmi, napríklad CZ/EN."] },
+    sort: { ready: ["Pripravené (cached)", "Čo sa prehrá hneď, je hore."], quality: ["Rozlíšenie", "Od 4K nadol."], lang: ["Jazyk", "Podľa tvojho poradia jazykov."], seeds: ["Seederi", "Čo zdieľa viac ľudí, stiahne sa skôr."], size: ["Veľkosť", "Od najväčšieho."] },
+    res: { "2160p": "4K", "1080p": "1080p", "720p": "720p", sd: "SD a neuvedené" },
+    why: { words: "zakázané slovo", lang: "jazyk", res: "rozlíšenie", size: "veľkosť", seeds: "málo seederov", ready: "nie je cached", most: "nad počet" }, nothing: "Nič by sa neukázalo.",
+    catalogs: { skt_movies_trending: ["Populárne filmy", "Práve teraz ich zdieľa najviac ľudí."], skt_movies_new: ["Nové filmy", "Naposledy pridané."], skt_movies_popular: ["Najsťahovanejšie filmy", "Najviac stiahnutí za celý čas."], skt_series_trending: ["Populárne seriály", "Práve teraz ich zdieľa najviac ľudí."], skt_series_new: ["Nové seriály", "Naposledy pridané."], skt_series_popular: ["Najsťahovanejšie seriály", "Najviac stiahnutí za celý čas."], skt_docs_trending: ["Populárne dokumenty", "Práve teraz ich zdieľa najviac ľudí."], skt_docs: ["Nové dokumenty", "Naposledy pridané."], skt_docs_popular: ["Najsťahovanejšie dokumenty", "Najviac stiahnutí za celý čas."], skt_kids: ["Rozprávky", "Práve teraz ich zdieľa najviac ľudí."], skt_kids_series: ["Detské seriály", "Animované, naposledy pridané."], skt_sport: ["Šport", "Naposledy pridaný."] },
+    service: { torbox: ["TorBox", "TorBox torrenty stiahne a prehrá za teba. Je to platená služba."], realdebrid: ["Real-Debrid", "Real-Debrid torrenty stiahne a prehrá za teba. Je to platená služba."], p2p: ["P2P", "Bez platenej služby. Stremio sťahuje priamo od ľudí a tí vidia tvoju IP adresu."] },
+    hours: (n) => `Každých ${n} hodín`, home: "Úvod a Discover", discover: "Len Discover",
+  },
+  en: {
+    create: "Create link", save: "Save changes", saved: "Saved", saving: "Saving…", any: "No limit", own: "Own", up: "Up", down: "Down",
+    ok: "The address works.", bad: "This device cannot reach the address.", http: "The address has no https, Stremio and Nuvio do not accept it.", wait: "Checking…", other: "A different server answers at this address.", local: "Only the server itself can see this address. Enter its IP address in your network.", wrong: "Enter an IP address or a domain.",
+    lan: "Home network", here: "This page", adviceIp: (p) => `Check the IP address. If it is right, a firewall may block port ${p}, or the router blocks names that lead to home addresses (DNS rebind).`, adviceTail: "Tailscale must be on on this device.", adviceDomain: (p) => `Check the domain, its https certificate, and that the proxy points to this server, port ${p}.`, copied: "Copied", copy: "Copy link", dirty: "The changes are not saved yet.",
+    err: { noKey: "The key is missing in step 1.", noLogin: "The name or password is missing in step 2.", torbox: "TorBox does not accept this key.", realdebrid: "Real-Debrid does not accept this key.", tmdb: "TMDB does not accept this key.", tvdb: "TVDB does not accept this key.", login: "SKTorrent does not accept this name or password.", sktorrent: "SKTorrent is not answering, try in a minute.", link: "The server does not know this link.", any: "Could not save." },
+    moved: "Your settings are here. Check them and create the link.",
+    lang: { sk: ["Slovak", ""], cz: ["Czech", ""], en: ["English", "Also torrents that name no language."], multi: ["More languages", "Prefers a torrent with more languages, such as CZ/EN."] },
+    sort: { ready: ["Ready (cached)", "What plays at once is on top."], quality: ["Resolution", "From 4K down."], lang: ["Language", "By your order of languages."], seeds: ["Seeders", "More people sharing means a faster download."], size: ["Size", "From the largest."] },
+    res: { "2160p": "4K", "1080p": "1080p", "720p": "720p", sd: "SD and unknown" },
+    why: { words: "blocked word", lang: "language", res: "resolution", size: "size", seeds: "few seeders", ready: "not cached", most: "over the limit" }, nothing: "Nothing would be shown.",
+    catalogs: { skt_movies_trending: ["Popular films", "Shared by the most people right now."], skt_movies_new: ["New films", "Added most recently."], skt_movies_popular: ["Most downloaded films", "Most downloads of all time."], skt_series_trending: ["Popular shows", "Shared by the most people right now."], skt_series_new: ["New shows", "Added most recently."], skt_series_popular: ["Most downloaded shows", "Most downloads of all time."], skt_docs_trending: ["Popular documentaries", "Shared by the most people right now."], skt_docs: ["New documentaries", "Added most recently."], skt_docs_popular: ["Most downloaded documentaries", "Most downloads of all time."], skt_kids: ["Fairy tales", "Shared by the most people right now."], skt_kids_series: ["Kids' shows", "Animated, added most recently."], skt_sport: ["Sport", "Added most recently."] },
+    service: { torbox: ["TorBox", "TorBox downloads the torrents and plays them for you. It is a paid service."], realdebrid: ["Real-Debrid", "Real-Debrid downloads the torrents and plays them for you. It is a paid service."], p2p: ["P2P", "No paid service. Stremio downloads straight from people and they see your IP address."] },
+    hours: (n) => `Every ${n} hours`, home: "Home and Discover", discover: "Only Discover",
+  },
+};
+let suggested = ["CAM", "3D", "HDR", "Dolby Vision", "HEVC", "Remux", "Atmos", "EN"];
+const withKey = ["torbox", "realdebrid", "tmdb", "tvdb"];
+const switches = ["anonymous", "trackers", "langOnly", "readyOnly", "hideAdult", "nextEpisode", "searchRow"];
+const numbers = ["minSeeds", "maxPerRes", "maxResults", "catalogHours"];
+let token = (location.pathname.match(/^\/u\/([0-9a-f]{32})\//) || [])[1] || "";
+let options, info, keys = {}, account = "", changing = {}, loggingOut = false, dirty = false, message = "";
+let old = ""; // link of the older addon
+const t = () => texts[options.page];
+
+document.querySelectorAll("[data-en]").forEach((e) => { e.dataset.sk = e.textContent; });
+document.querySelectorAll("[data-ph-en]").forEach((e) => { e.dataset.phSk = e.placeholder; });
+
+function el(tag, props, ...children) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...children);
+  return e;
+}
+
+function touch() { dirty = true; message = ""; status(); preview(); }
+
+// On a phone the button is in the middle of the page. With unsaved changes it stays at the bottom of the screen.
+const away = () => document.body.classList.toggle("away", dirty && $("savePlace").getBoundingClientRect().bottom < 0);
+addEventListener("scroll", away, { passive: true });
+
+// What a new user still has to do. Returns the field to fill in, if one is missing.
+let addressWorks = false;
+function missing() {
+  const k = options.service, user = $("user").value.trim(), password = $("password").value;
+  if (k !== "p2p" && !$(k).value.trim() && (!keys[k] || changing[k])) return [$(k), "noKey"];
+  if (!$("login").hidden && !user !== !password) return [user ? $("password") : $("user"), "noLogin"];
+}
+
+function steps() {
+  const [, what] = missing() || [];
+  $("done1").hidden = what === "noKey";
+  $("done2").hidden = $("login").hidden ? false : !($("user").value.trim() && $("password").value);
+  $("done3").hidden = !addressWorks;
+  $("doneNames").hidden = !(keys.tmdb || keys.tvdb);
+}
+
+function status() {
+  const s = $("status");
+  $("save").textContent = token ? t().save : t().create;
+  $("save").disabled = !!token && !dirty;
+  s.classList.toggle("bad", !["", "saved", "moved"].includes(message));
+  s.classList.toggle("plain", !message);
+  away();
+  steps();
+  s.textContent = message === "saved" ? t().saved : message === "moved" ? t().moved : message ? t().err[message] || t().err.any : token && dirty ? t().dirty : "";
+}
+
+// Where a catalogue is shown. Stremio cannot show it on the home page only.
+function placeButton(id, name) {
+  const b = el("button", { type: "button", className: "place", onclick: () => {
+    const hidden = options.catalogsHidden;
+    options.catalogsHidden = hidden.includes(id) ? hidden.filter((x) => x !== id) : [...hidden, id];
+    show(); touch();
+  } });
+  const show = () => { b.textContent = options.catalogsHidden.includes(id) ? t().discover : t().home; b.ariaLabel = `${name}: ${b.textContent}`; };
+  show();
+  return b;
+}
+
+// A line of a list that is ordered by dragging and by the arrow buttons, and switched on by the box
+function orderItem(id, name, middle, on, changed) {
+  const box = el("input", { type: "checkbox", checked: on, ariaLabel: name, onchange: () => { arrows(li.parentElement); changed(); } });
+  const move = (by) => el("button", { type: "button", className: by < 0 ? "up" : "down", ariaLabel: `${name}: ${by < 0 ? t().up : t().down}`, onclick: (e) => {
+    const other = by < 0 ? li.previousElementSibling : li.nextElementSibling;
+    by < 0 ? other.before(li) : other.after(li);
+    arrows(li.parentElement); changed();
+    (e.target.disabled ? li.querySelector(by < 0 ? ".down" : ".up") : e.target).focus();
+  } });
+  const grip = el("span", { className: "grip" });
+  const li = el("li", {}, grip, middle, move(-1), move(1), box);
+  li.dataset.id = id;
+  grip.onpointerdown = (e) => {
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    li.classList.add("held");
+    grip.onpointermove = (m) => {
+      const before = li.previousElementSibling, after = li.nextElementSibling;
+      if (before && m.clientY < before.getBoundingClientRect().top + before.offsetHeight / 2) before.before(li);
+      else if (after && m.clientY > after.getBoundingClientRect().top + after.offsetHeight / 2) after.after(li);
+      // moving the element in the page can drop the pointer
+      if (!grip.hasPointerCapture(m.pointerId)) grip.setPointerCapture(m.pointerId);
+    };
+    const end = () => { grip.onpointermove = grip.onpointerup = grip.onpointercancel = null; li.classList.remove("held"); arrows(li.parentElement); changed(); };
+    grip.onpointerup = grip.onpointercancel = end;
+  };
+  return li;
+}
+const arrows = (list) => [...list.children].forEach((li, i, a) => { li.querySelector(".up").disabled = i === 0; li.querySelector(".down").disabled = i === a.length - 1; li.classList.toggle("off", !li.querySelector("input[type=checkbox]").checked); });
+
+function drawOrder(key) {
+  const list = $(key), all = Object.keys(texts.sk[key]), chosen = options[key];
+  const read = () => { options[key] = [...list.children].filter((li) => li.querySelector("input").checked).map((li) => li.dataset.id); touch(); };
+  list.replaceChildren(...[...chosen, ...all.filter((x) => !chosen.includes(x))].map((id) => {
+    const [name, about] = t()[key][id];
+    return orderItem(id, name, el("div", {}, el("span", {}, el("b", { textContent: name }), el("p", { textContent: about })), ...(key === "catalogs" ? [placeButton(id, name)] : [])), chosen.includes(id), read);
+  }));
+  arrows(list);
+}
+
+function choices(select, values, current, label) {
+  const all = [...new Set([...values, current])].sort((a, b) => a - b);
+  select.replaceChildren(...all.map((v) => el("option", { value: v, textContent: v ? label(v) : t().any })));
+  select.value = current;
+}
+
+const wordList = () => $("exclude").value.split(",").map((x) => x.trim()).filter(Boolean);
+function drawWords() {
+  const have = wordList().map((x) => x.toLowerCase());
+  $("words").replaceChildren(...suggested.filter((w) => !have.includes(w.toLowerCase())).map((w) => el("button", { type: "button", textContent: `+ ${w}`, onclick: () => { $("exclude").value = [...wordList(), w].join(", "); $("exclude").dispatchEvent(new Event("input", { bubbles: true })); } })));
+}
+
+function drawService() {
+  const now = options.service;
+  $("service").replaceChildren(...Object.entries(t().service).map(([id, [name]]) => {
+    const b = el("button", { type: "button", textContent: name, onclick: () => { options.service = id; drawService(); drawMarks(); $("service").querySelector("[aria-pressed=true]").focus(); touch(); } });
+    b.setAttribute("aria-pressed", id === now);
+    return b;
+  }));
+  $("serviceAbout").textContent = t().service[now][1];
+  document.querySelectorAll("[data-for]").forEach((e) => { e.hidden = !e.dataset.for.split(" ").includes(now); });
+  $("anonymousRow").hidden = now === "p2p" && !options.trackers;
+}
+
+function drawAccounts() {
+  withKey.forEach((k) => {
+    $(`${k}Saved`).hidden = !keys[k] || changing[k];
+    $(k).hidden = keys[k] && !changing[k];
+  });
+  $("accountSaved").hidden = !account || loggingOut;
+  $("login").hidden = !!account && !loggingOut;
+  $("accountName").textContent = account;
+}
+
+// Buttons that switch on and off; at least one stays on
+function drawChips(key) {
+  $(key).replaceChildren(...Object.entries(t()[key]).map(([id, name]) => {
+    const b = el("button", { type: "button", textContent: name, onclick: () => {
+      const on = options[key].includes(id);
+      if (on && options[key].length === 1) return;
+      options[key] = on ? options[key].filter((x) => x !== id) : [...options[key], id];
+      b.setAttribute("aria-pressed", !on);
+      touch();
+    } });
+    b.setAttribute("aria-pressed", options[key].includes(id));
+    return b;
+  }));
+}
+
+/* ---- The preview: the server puts made-up torrents through the same rules as real ones ---- */
+let previewTimer, previewNumber = 0;
+function preview() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(async () => {
+    const mine = ++previewNumber;
+    try {
+      const r = await fetch("/api/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ options }) });
+      const got = await r.json();
+      if (mine !== previewNumber || !r.ok) return;
+      $("shown").replaceChildren(...(got.shown.length ? got.shown.map((x) => el("li", {}, ...resultParts(x))) : [el("li", { textContent: t().nothing })]));
+      $("hiddenList").replaceChildren(...got.hidden.map((x) => el("li", {}, el("span", { textContent: x.text }), el("b", { textContent: t().why[x.why] || x.why }))));
+      $("hiddenTitle").hidden = !got.hidden.length;
+      drawExample(got);
+    } catch { /* it is only a help */ }
+  }, 150);
+}
+
+/* ---- Simple shows only the steps. Who has already changed something else starts with everything. ---- */
+let mode = "";
+try { mode = localStorage.getItem("mode") || ""; } catch { /* private window */ }
+function drawMode() {
+  const rest = ({ page, service, ...x }) => JSON.stringify(Object.entries(x).sort());
+  const now = mode || (rest(options) === rest(info.defaults) ? "simple" : "advanced");
+  document.body.classList.toggle("simple", now === "simple");
+  document.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === now));
+}
+function setMode(x) {
+  mode = x;
+  try { localStorage.setItem("mode", x); } catch { /* private window */ }
+  drawMode();
+}
+document.querySelectorAll("[data-mode]").forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
+
+function draw() {
+  drawMode();
+  const lang = options.page;
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-en]").forEach((e) => { e.textContent = e.dataset[lang]; });
+  document.querySelectorAll("[data-ph-en]").forEach((e) => { e.placeholder = lang === "en" ? e.dataset.phEn : e.dataset.phSk; });
+  document.querySelectorAll("[data-page]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.page === lang));
+  switches.forEach((k) => { $(k).checked = options[k]; });
+  drawOrder("lang");
+  drawOrder("sort");
+  drawOrder("catalogs");
+  drawChips("res");
+  const step = options.maxSize === 0 || options.maxSize % 10 === 0 && options.maxSize <= 100;
+  const size = $("maxSize");
+  size.replaceChildren(...[0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((v) => el("option", { value: v, textContent: v ? `${v} GB` : t().any })), el("option", { value: "own", textContent: t().own }));
+  size.value = step ? options.maxSize : "own";
+  $("ownSize").hidden = step;
+  if (!step) $("ownSize").value = options.maxSize;
+  $("minSeeds").value = options.minSeeds;
+  choices($("maxPerRes"), [0, 1, 2, 3, 5, 10], options.maxPerRes, String);
+  choices($("maxResults"), [0, 1, 2, 3, 4, 5, 10, 20, 50], options.maxResults, String);
+  choices($("catalogHours"), [6, 12, 24], options.catalogHours, t().hours);
+  $("exclude").value = options.exclude.join(", ");
+  drawWords();
+  drawService();
+  drawLook();
+  drawAccounts();
+  drawLink();
+  status();
+  preview();
+}
+
+/* ---- The older addon's settings address, opened here with the new port ---- */
+async function readOld(link) {
+  const r = await fetch("/api/old", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ old: link }) });
+  if (!r.ok) return;
+  const got = await r.json();
+  old = link;
+  options = { ...got.options, page: options.page };
+  keys = got; account = got.account;
+  message = "moved";
+  draw();
+}
+
+/* ---- The link ---- */
+let checking = 0, chosen = false, typing; // chosen: the user picked the address, so it is not changed for a better one
+const ipOf = (a) => (a.match(/^https:\/\/(\d+-\d+-\d+-\d+)\./) || [])[1]?.replaceAll("-", ".");
+const viaTailscale = (ip) => /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip || "");
+
+function drawLink() {
+  $("howTo").hidden = $("url").hidden = $("linkButtons").hidden = !token;
+  $("medic").hidden = info.domain !== "local-ip.medicmobile.org";
+  const select = $("address"), before = select.value;
+  const list = [...new Set([...(location.protocol === "https:" ? [location.origin] : []), ...info.addresses, location.origin])];
+  const name = (a) => { const ip = info.addresses.includes(a) && ipOf(a); return ip ? `${viaTailscale(ip) ? "Tailscale" : t().lan}: ${ip}` : `${t().here}: ${a.replace("https://", "")}`; };
+  select.replaceChildren(...list.map((a) => el("option", { value: a, textContent: name(a) })), el("option", { value: "own", textContent: t().own }));
+  let remembered = "";
+  try { remembered = localStorage.getItem("address") || ""; } catch { /* private window */ }
+  const wanted = before || remembered;
+  chosen ||= !!remembered;
+  if (list.includes(wanted) || !wanted) select.value = wanted || list[0];
+  else { select.value = "own"; if (wanted !== "own") $("ownAddress").value = wanted; }
+  showLink();
+}
+
+// "10.0.0.5" becomes its https name, "addon.example.com" gets https://
+function ownAddress(text) {
+  const x = text.trim();
+  if (!x) return { why: "wrong" };
+  let u;
+  try { u = new URL(/^https?:\/\//i.test(x) ? x : `https://${x}`); } catch { return { why: "wrong" }; }
+  if (/^(127\.|0\.0\.0\.0$|localhost$)/i.test(u.hostname)) return { why: "local" };
+  if (/^\d+(\.\d+){3}$/.test(u.hostname)) return info.domain ? { address: `https://${u.hostname.replaceAll(".", "-")}.${info.domain}:${u.port && u.port !== info.http ? u.port : info.https}` } : { why: "http" };
+  return u.hostname.includes(".") ? { address: u.origin } : { why: "wrong" };
+}
+
+async function showLink() {
+  const select = $("address"), own = select.value === "own", got = own ? ownAddress($("ownAddress").value) : { address: select.value };
+  $("ownAddress").hidden = $("ownHint").hidden = !own;
+  $("ownAddress").ariaLabel = $("ownHint").textContent;
+  const address = got.address || "", url = `${address}/u/${token}/manifest.json`;
+  $("url").value = address && url;
+  $("copy").disabled = !address;
+  if (address) $("install").href = url.replace(/^https?:/, "stremio:"); else $("install").removeAttribute("href");
+  $("linkBad").hidden = true;
+  const mine = ++checking, check = $("check");
+  const show = (key, bad, ...advice) => {
+    if (mine !== checking) return;
+    check.replaceChildren(el("b", { textContent: t()[key] }), ...(own && address ? [el("span", { textContent: address })] : []), ...advice.map((x) => el("p", { textContent: x })));
+    check.classList.toggle("bad", bad);
+    $("again").hidden = !bad || !address;
+    addressWorks = key === "ok"; steps();
+    $("linkBad").hidden = !bad || !token;
+    $("linkBad").firstElementChild.textContent = t()[key];
+  };
+  if (!address) return show(got.why, true);
+  if (!address.startsWith("https:")) return show("http", true);
+  show("wait", false);
+  try {
+    const r = await fetch(`${address}/api/info`, { signal: AbortSignal.timeout(8000), cache: "no-store" });
+    const id = (await r.json().catch(() => ({}))).id;
+    show(id === info.id ? "ok" : "other", id !== info.id);
+  } catch {
+    if (mine !== checking) return;
+    const next = select.options[select.selectedIndex + 1];
+    if (!chosen && next && next.value.startsWith("https:")) { select.value = next.value; return showLink(); }
+    const ip = ipOf(address), home = ip && info.domain && address.includes(`.${info.domain}`);
+    show("bad", true, ...(home && viaTailscale(ip) ? [t().adviceTail] : []), home ? t().adviceIp(new URL(address).port || 443) : t().adviceDomain(info.http || 80));
+  }
+}
+const remember = () => { chosen = true; try { localStorage.setItem("address", $("address").value === "own" ? $("ownAddress").value.trim() : $("address").value); } catch { /* private window */ } };
+$("address").onchange = () => { remember(); showLink(); if ($("address").value === "own") $("ownAddress").focus(); };
+$("ownAddress").oninput = () => { clearTimeout(typing); typing = setTimeout(() => { remember(); showLink(); }, 600); };
+$("again").onclick = showLink;
+$("url").onclick = () => $("url").select();
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("url").value); } catch { // clipboard needs https
+    const field = el("textarea", { value: $("url").value, readOnly: true, style: "position:fixed;top:0;opacity:0" }); // the link itself is far down, the page would jump
+    document.body.append(field);
+    field.select();
+    document.execCommand("copy");
+    field.remove();
+    $("copy").focus();
+  }
+  $("copy").textContent = t().copied;
+  setTimeout(() => { $("copy").textContent = t().copy; }, 1500);
+};
+
+/* ---- Changes ---- */
+switches.forEach((k) => { $(k).onchange = () => { options[k] = $(k).checked; if (k === "trackers") drawService(); touch(); }; });
+numbers.forEach((k) => { $(k).oninput = () => { options[k] = Math.max(0, parseInt($(k).value, 10) || 0); touch(); }; });
+$("maxSize").onchange = () => { const own = $("maxSize").value === "own"; $("ownSize").hidden = !own; options.maxSize = own ? Number($("ownSize").value) || 0 : Number($("maxSize").value); if (own) $("ownSize").focus(); touch(); };
+$("ownSize").oninput = () => { options.maxSize = Number($("ownSize").value) || 0; touch(); };
+$("exclude").oninput = () => { options.exclude = wordList(); drawWords(); touch(); };
+[...withKey, "user", "password"].forEach((k) => { $(k).oninput = touch; });
+withKey.forEach((k) => { $(`${k}Change`).onclick = () => { changing[k] = true; drawAccounts(); $(k).focus(); }; });
+$("logout").onclick = () => { loggingOut = true; drawAccounts(); touch(); };
+document.querySelectorAll("[data-page]").forEach((b) => { b.onclick = () => { if (options.page !== b.dataset.page) { translateLook(options.page, b.dataset.page); options.page = b.dataset.page; draw(); touch(); } }; });
+
+$("form").onsubmit = async (e) => {
+  e.preventDefault();
+  const [field, why] = missing() || [];
+  if (field) { message = why; status(); field.scrollIntoView({ block: "center" }); field.focus({ preventScroll: true }); return; }
+  const body = { token, options };
+  if (old) body.old = old;
+  withKey.forEach((k) => { if ($(k).value.trim() || changing[k] && k.startsWith("t") && k !== "torbox") body[k] = $(k).value.trim(); });
+  if (loggingOut) body.logout = true;
+  if ($("user").value && $("password").value) Object.assign(body, { user: $("user").value, password: $("password").value });
+  $("save").disabled = true;
+  $("save").textContent = t().saving;
+  try {
+    const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const got = await r.json();
+    if (r.ok) {
+      take(got);
+      history.replaceState(null, "", `/u/${token}/configure`);
+      old = "";
+      withKey.forEach((k) => { $(k).value = ""; });
+      $("user").value = $("password").value = "";
+      loggingOut = dirty = false; changing = {};
+      message = "saved";
+      draw();
+    } else message = got.error || "any";
+  } catch { message = "any"; }
+  status();
+  const at = $("status").getBoundingClientRect();
+  if (at.top < 0 || at.bottom > innerHeight) $("status").scrollIntoView({ block: "center" });
+};
+
+function take(got) { token = got.token; options = got.options; keys = got; account = got.account; }
+
+// The version beside the GitHub icon: a newer one, or that this one is up to date.
+fetch("/api/update").then((r) => r.json()).then(({ mine, version, current }) => {
+  $("number").textContent = version || `v${mine}${current ? "," : ""}`;
+  $("isNew").hidden = !version;
+  $("isCurrent").hidden = !current;
+  $("update").classList.toggle("new", !!version);
+  $("update").hidden = !mine;
+}).catch(() => {});
+
+(async () => {
+  info = await (await fetch("/api/info")).json();
+  options = info.defaults;
+  if (info.suggested?.length) suggested = info.suggested;
+  if (matchMedia("(max-width: 960px)").matches) $("preview").open = false;
+  $("debug").hidden = !info.home;
+  if (!(navigator.languages || []).some((l) => /^(sk|cs)/.test(l))) options.page = "en";
+  if (token) {
+    const r = await fetch(`/api/settings/${token}`);
+    if (r.ok) take(await r.json());
+    else { token = ""; message = "link"; }
+  }
+  draw();
+  if (/^\/(?!u\/)[^/]+\/configure$/.test(location.pathname)) {
+    const link = location.pathname;
+    history.replaceState(null, "", "/configure"); // the old link holds the key, it does not stay in the address
+    await readOld(link);
+  }
+})();

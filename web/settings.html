@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coconut for SKTorrent</title>
+<link rel="icon" href="/web/icon-64.png">
+<link rel="stylesheet" href="/web/settings.css">
+</head>
+<body>
+<header>
+  <picture><source media="(prefers-reduced-motion: reduce)" srcset="/web/scene-still.png"><img class="scene" src="/web/scene.png" alt="" width="720" height="422"></picture>
+  <div>
+    <h1><img src="/web/wordmark.png" alt="Coconut for SKTorrent"></h1>
+    <p data-en="Czech and Slovak films and shows in Stremio and Nuvio.">České a slovenské filmy a seriály v Stremiu a Nuviu.</p>
+    <div class="langs"><button type="button" data-page="sk">Slovenčina</button><button type="button" data-page="en">English</button>
+      <a class="button" href="https://github.com/nairdam88/coconut-for-sktorrent" target="_blank" rel="noopener" title="GitHub" aria-label="GitHub"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg></a>
+      <a class="button" id="update" href="https://github.com/nairdam88/coconut-for-sktorrent/releases/latest" target="_blank" rel="noopener" hidden><span id="isNew" data-en="New version" hidden>Nová verzia</span><span id="number"></span><span id="isCurrent" data-en="up to date" hidden>aktuálna</span></a></div>
+  </div>
+</header>
+<main>
+<form id="form" autocomplete="off">
+<div id="modes">
+  <button type="button" class="yellow" data-mode="simple"><b data-en="Quick setup">Rýchle nastavenie</b><span data-en="Only the 4 steps the addon needs to play.">Len 4 kroky, ktoré addon potrebuje, aby hral.</span></button>
+  <button type="button" class="blue" data-mode="advanced"><b data-en="All settings">Všetky nastavenia</b><span data-en="Also languages, quality, lists and how the results look.">Aj jazyky, kvalita, zoznamy a vzhľad výsledkov.</span></button>
+</div>
+<div class="part">
+  <div class="group"><h2 data-en="Set up in 4 steps">Nastavenie v 4 krokoch</h2><p data-en="Go in order. Everything else is already set for you.">Choď po poradí. Všetko ostatné je už nastavené za teba.</p></div>
+  <section class="yellow" id="step1">
+    <h3><span data-en="1. How do you want to play?">1. Čím chceš prehrávať?</span><b class="done" id="done1" data-en="Done" hidden>Hotovo</b></h3>
+    <div class="row"><div><label data-en="Service">Služba</label><p id="serviceAbout"></p><p data-for="torbox realdebrid" data-en="You do not have it and do not want to pay? Pick P2P.">Nemáš ju a nechceš platiť? Vyber P2P.</p></div><div class="chips" id="service"></div></div>
+    <div class="row" data-for="torbox">
+      <div><label for="torbox" data-en="TorBox key">Kľúč TorBoxu</label>
+        <p data-en="Open the link, copy the API key there and paste it here.">Otvor odkaz, skopíruj tam API kľúč a vlož ho sem.</p></div>
+      <div><div class="saved" id="torboxSaved" hidden><b data-en="The key is saved">Kľúč je uložený</b><button type="button" id="torboxChange" data-en="Change">Zmeniť</button></div>
+        <input id="torbox" type="password" autocomplete="off" spellcheck="false">
+        <a href="https://torbox.app/settings" target="_blank" rel="noopener" data-en="Open TorBox settings">Otvoriť nastavenia TorBoxu</a></div>
+    </div>
+    <div class="row" data-for="realdebrid">
+      <div><label for="realdebrid" data-en="Real-Debrid key">Kľúč Real-Debridu</label>
+        <p data-en="Open the link, copy the API key there and paste it here.">Otvor odkaz, skopíruj tam API kľúč a vlož ho sem.</p></div>
+      <div><div class="saved" id="realdebridSaved" hidden><b data-en="The key is saved">Kľúč je uložený</b><button type="button" id="realdebridChange" data-en="Change">Zmeniť</button></div>
+        <input id="realdebrid" type="password" autocomplete="off" spellcheck="false">
+        <a href="https://real-debrid.com/apitoken" target="_blank" rel="noopener" data-en="Open the Real-Debrid key">Otvoriť kľúč Real-Debridu</a></div>
+    </div>
+  </section>
+
+  <section class="yellow" id="step2">
+    <h3><span data-en="2. Log in to SKTorrent">2. Prihlás sa na SKTorrent</span><b class="done" id="done2" data-en="Done" hidden>Hotovo</b></h3>
+    <div class="row">
+      <div><label for="user" data-en="Name and password">Meno a heslo</label>
+        <p data-en="The same as on the SKTorrent website. No account? Skip this step.">Rovnaké ako na stránke SKTorrentu. Nemáš účet? Tento krok preskoč.</p>
+        <p data-for="torbox realdebrid" data-en="Without it, torrents that are not ready (cached) often do not start, and you can search only 4 times a minute.">Bez neho sa torrenty, ktoré nie sú pripravené (cached), často nespustia a hľadať môžeš len 4-krát za minútu.</p>
+        <p data-for="p2p" data-en="Without it, packs of episodes are not shown and you can search only 4 times a minute.">Bez neho sa neukážu balíky epizód a hľadať môžeš len 4-krát za minútu.</p></div>
+      <div><div class="saved" id="accountSaved" hidden><b id="accountName"></b><button type="button" id="logout" data-en="Log out">Odhlásiť</button></div>
+        <div id="login"><input id="user" autocomplete="off" autocapitalize="off" spellcheck="false" data-ph-en="User name" placeholder="Meno">
+        <input id="password" type="password" autocomplete="new-password" data-ph-en="Password" placeholder="Heslo"></div></div>
+    </div>
+  </section>
+
+  <section id="link" class="yellow">
+    <h3><span data-en="3. Check the server address">3. Skontroluj adresu servera</span><b class="done" id="done3" data-en="Done" hidden>Hotovo</b></h3>
+    <div class="row">
+      <div><label for="address" data-en="Address in the link">Adresa v odkaze</label>
+        <p data-en="Stremio and Nuvio look for the addon here, so your TV or phone must be able to reach it. If it says that the address works, leave it.">Tu budú Stremio a Nuvio hľadať addon, preto sa na ňu musí dostať tvoj televízor aj telefón. Ak je pri nej, že funguje, nič nemeň.</p></div>
+      <div><select id="address"></select>
+        <input id="ownAddress" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="192.168.1.10, addon.example.com" hidden>
+        <p id="ownHint" data-en="The server's IP address, or your domain if you use a reverse proxy." hidden>IP adresa servera, alebo tvoja doména, ak máš reverse proxy.</p>
+        <div id="check" role="status"></div>
+        <button type="button" id="again" data-en="Check again">Overiť znova</button></div>
+    </div>
+    <details class="more" id="medic"><summary data-en="What is local-ip.medicmobile.org?">Čo je local-ip.medicmobile.org?</summary>
+      <p data-en="Stremio and Nuvio need an address with https, and a home IP address does not have it. This free service gives your home IP a name that already has https. It is only a name: no video, keys or passwords go through it.">Stremio a Nuvio potrebujú adresu s https a domáca IP adresa ho nemá. Táto bezplatná služba dá tvojej domácej IP meno, ktoré https už má. Je to len meno: video, kľúče ani heslá cez ňu nejdú.</p>
+      <p data-en="If the server's IP address changes, the link stops working. Give the server a fixed IP address in your router.">Keď sa IP adresa servera zmení, odkaz prestane fungovať. Nastav mu v routeri pevnú IP adresu.</p></details>
+  </section>
+</div>
+
+<aside>
+  <h3 class="yellow" id="step4"><span data-en="4. Create the link and add it">4. Vytvor odkaz a pridaj ho</span></h3>
+  <div id="savePlace"><button type="submit" class="green" id="save"></button></div>
+  <p id="status" role="status"></p>
+  <input id="url" readonly aria-label="Link" hidden>
+  <div class="buttons" id="linkButtons" hidden><button type="button" id="copy" data-en="Copy link">Kopírovať odkaz</button><a class="button" id="install" data-en="Install in Stremio">Otvoriť v Stremiu</a></div>
+  <p id="howTo" class="small" data-en="Stremio: tap Install in Stremio. Nuvio: copy the link and paste it among its addons. Keep the link to yourself, it uses your accounts." hidden>Stremio: klikni na Otvoriť v Stremiu. Nuvio: skopíruj odkaz a vlož ho tam medzi addony. Odkaz nikomu nedávaj, používa tvoje účty.</p>
+  <p id="linkBad" role="status" hidden><span></span> <a href="#link" data-en="Change the address">Zmeniť adresu</a></p>
+  <details id="preview" open><summary data-en="How it will look">Ako to bude vyzerať</summary>
+    <p class="small" data-en="Made-up torrents with your settings.">Vymyslené torrenty s tvojimi nastaveniami.</p>
+    <ul id="shown"></ul>
+    <p id="hiddenTitle" data-en="Hidden">Skryté</p>
+    <ul id="hiddenList"></ul>
+  </details>
+</aside>
+
+<div class="part" id="optional">
+  <div class="group"><h2 data-en="Optional">Voliteľné</h2><p data-en="The addon works without changing anything here. New settings work at once, the link stays the same.">Addon funguje aj bez zmien v tejto časti. Nové nastavenia platia hneď, odkaz ostáva rovnaký.</p></div>
+  <section class="blue" id="names">
+    <h3><span data-en="TMDB and TVDB keys">Kľúče TMDB a TVDB</span><b class="done" id="doneNames" data-en="Done" hidden>Hotovo</b></h3>
+    <p class="lead" data-en="They can find names of new and local titles that other databases do not have yet.">Vedia nájsť názvy nových a domácich titulov, ktoré iné databázy ešte nemajú.</p>
+      <div class="row">
+        <div><label for="tmdb" data-en="TMDB key">Kľúč TMDB</label></div>
+        <div><div class="saved" id="tmdbSaved" hidden><b data-en="The key is saved">Kľúč je uložený</b><button type="button" id="tmdbChange" data-en="Change">Zmeniť</button></div>
+          <input id="tmdb" type="password" autocomplete="off" spellcheck="false">
+          <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener" data-en="Open TMDB keys">Otvoriť kľúče TMDB</a></div>
+      </div>
+      <div class="row">
+        <div><label for="tvdb" data-en="TVDB key">Kľúč TVDB</label></div>
+        <div><div class="saved" id="tvdbSaved" hidden><b data-en="The key is saved">Kľúč je uložený</b><button type="button" id="tvdbChange" data-en="Change">Zmeniť</button></div>
+          <input id="tvdb" type="password" autocomplete="off" spellcheck="false">
+          <a href="https://thetvdb.com/dashboard/account/apikey" target="_blank" rel="noopener" data-en="Open TVDB keys">Otvoriť kľúče TVDB</a></div>
+      </div>
+  </section>
+
+  <section class="blue">
+    <h3><span data-en="Language">Jazyk</span></h3>
+    <p class="lead" data-en="Tick what you want and drag the favourite to the top.">Zaškrtni, čo chceš, a obľúbený potiahni hore.</p>
+    <ol class="order" id="lang"></ol>
+    <div class="row switch">
+      <label for="langOnly" data-en="Only these languages">Len tieto jazyky</label><input type="checkbox" id="langOnly">
+      <p data-en="Hides torrents in other languages.">Torrenty v iných jazykoch sa skryjú.</p>
+    </div>
+  </section>
+
+  <section class="blue">
+    <h3><span data-en="What to show">Čo zobraziť</span></h3>
+    <div class="row switch" data-for="torbox realdebrid"><label for="readyOnly" data-en="Only ready (cached)">Len pripravené (cached)</label><input type="checkbox" id="readyOnly">
+      <p data-for="torbox" data-en="Shows only what TorBox already has.">Ukáže len to, čo TorBox už má.</p>
+      <p data-for="realdebrid" data-en="Shows only torrents from your Real-Debrid list. It does not tell what else it has.">Ukáže len torrenty z tvojho zoznamu na Real-Debride. Čo má okrem nich, neprezradí.</p></div>
+    <div class="row"><div><label data-en="Resolution">Rozlíšenie</label></div><div class="chips" id="res"></div></div>
+    <div class="row"><div><label for="maxSize" data-en="Largest size">Najväčšia veľkosť</label><p data-en="Of one film or episode.">Jedného filmu alebo epizódy.</p></div>
+      <div><select id="maxSize"></select><input id="ownSize" type="number" min="0.1" step="0.1" data-ph-en="Size in GB" placeholder="Veľkosť v GB" hidden></div></div>
+    <div class="row"><div><label for="minSeeds" data-en="Fewest seeders">Najmenej seederov</label><p data-en="1 hides torrents that nobody shares. Ready (cached) ones are always shown.">1 skryje torrenty, ktoré nikto nezdieľa. Pripravené (cached) sa ukážu vždy.</p></div><div><input id="minSeeds" type="number" min="0" step="1"></div></div>
+    <div class="row"><div><label for="maxPerRes" data-en="Most per resolution">Najviac na rozlíšenie</label></div><div><select id="maxPerRes"></select></div></div>
+    <div class="row"><div><label for="maxResults" data-en="Most in total">Najviac spolu</label></div><div><select id="maxResults"></select></div></div>
+    <div class="row"><div><label for="exclude" data-en="Blocked words">Zakázané slová</label>
+      <p data-en="Separated by commas. A torrent with any of them is not shown.">Oddelené čiarkou. Torrent, ktorý niektoré má, sa neukáže.</p></div>
+      <div><input id="exclude" autocapitalize="off" spellcheck="false" placeholder="CAM, 3D"><div class="chips" id="words"></div></div></div>
+    <div class="row switch"><label for="hideAdult" data-en="Hide 18+">Skryť 18+</label><input type="checkbox" id="hideAdult"></div>
+  </section>
+
+  <section class="blue">
+    <h3><span data-en="Order">Poradie</span></h3>
+    <p class="lead" data-en="The first rule decides. The next one helps when two torrents are equal.">Rozhoduje prvé pravidlo. Ďalšie pomôže, keď sú dva torrenty rovnaké.</p>
+    <ol class="order" id="sort"></ol>
+  </section>
+
+  <section class="blue">
+    <h3><span data-en="Downloading">Sťahovanie</span></h3>
+    <div class="row switch" data-for="torbox realdebrid"><label for="nextEpisode" data-en="Prepare the next episode">Pripraviť ďalšiu epizódu</label><input type="checkbox" id="nextEpisode">
+      <p data-en="When you open an episode, the next one starts downloading.">Keď otvoríš epizódu, začne sa sťahovať ďalšia.</p></div>
+    <div class="row switch" data-for="p2p">
+      <label for="trackers" data-en="Send tracker addresses">Poslať adresy trackerov</label><input type="checkbox" id="trackers">
+      <p data-en="Can find more people. The list opens slower and needs the SKTorrent login.">Môže nájsť viac ľudí. Zoznam sa otvorí pomalšie a treba prihlásenie na SKTorrent.</p>
+    </div>
+    <div class="row switch" id="anonymousRow">
+      <label for="anonymous" data-en="Anonymous torrent">Anonymný torrent</label><input type="checkbox" id="anonymous">
+      <p data-en="On: your SKTorrent code is left out. Off: the code stays in the torrent and the download counts to your account.">Zapnuté: tvoj kód zo SKTorrentu sa vynechá. Vypnuté: kód v torrente ostane a sťahovanie sa ráta tvojmu účtu.</p>
+      <p data-en="Recommended: keep it off. Some torrents do not start without your code.">Odporúčame nechať vypnuté. Niektoré torrenty sa bez tvojho kódu nespustia.</p>
+    </div>
+  </section>
+
+  <section class="blue">
+    <h3><span data-en="In Stremio">V Stremiu</span></h3>
+    <p class="lead" data-en="After a change here, install the addon again.">Po zmene v tejto časti addon nainštaluj znova.</p>
+    <div class="row switch"><label for="searchRow" data-en="Results in Stremio search">Výsledky v hľadaní Stremia</label><input type="checkbox" id="searchRow">
+      <p data-en="Adds an SKTorrent row to the search. Finds small local shows that Stremio does not know.">Pridá do hľadania riadok SKTorrent. Nájde aj malé domáce relácie, ktoré Stremio nepozná.</p>
+      <p class="tip" data-en="Open by ID: search for skt- and the torrent's ID, or paste its SKTorrent address.">Otvoriť podľa ID: do hľadania napíš skt- a ID torrentu, alebo vlož jeho adresu zo SKTorrentu.</p></div>
+    <div class="row wide"><div><label data-en="Lists">Zoznamy</label><p data-en="Tick what you want to see and drag it into order.">Zaškrtni, čo chceš vidieť, a potiahni do poradia.</p></div></div>
+    <ol class="order" id="catalogs"></ol>
+    <div class="row"><div><label for="catalogHours" data-en="Refresh the lists">Obnovovať zoznamy</label><p data-en="Works at once, no need to install again.">Platí hneď, netreba inštalovať znova.</p></div><div><select id="catalogHours"></select></div></div>
+  </section>
+
+  <section class="blue" id="look">
+    <h3><span data-en="Result format">Formát výsledkov</span></h3>
+    <div id="example"></div>
+    <div class="row"><div><label data-en="Style">Štýl</label></div><div class="chips" id="looks"></div></div>
+    <div class="row wide"><div><label data-en="What a result says">Čo je pri výsledku</label><p data-en="Tick what you want to see and drag it into order. The field is for an emoji or a word in front of it.">Zaškrtni, čo chceš vidieť, a potiahni do poradia. Do políčka napíš emoji alebo slovo, ktoré bude pred tým.</p></div></div>
+    <ul class="order" id="marks"></ul>
+    <ol class="order" id="details"></ol>
+  </section>
+
+  <section id="debug" class="blue" hidden>
+    <h3><span>Debug</span></h3>
+    <div class="row"><div><label data-en="Something not found or not playing?">Niečo sa nenašlo alebo nehrá?</label><p data-en="See what Coconut searched for, what it found and why something was hidden.">Pozri si, čo Coconut hľadal, čo našiel a prečo niečo skryl.</p></div><div><a class="button" href="/debug" data-en="Open debug">Otvoriť debug</a></div></div>
+  </section>
+</div>
+</form>
+</main>
+<footer>
+  <p data-en="Unofficial addon, not connected with SKTorrent.">Neoficiálny addon, nepatrí k SKTorrentu.</p>
+</footer>
+<script src="/web/look.js"></script>
+<script src="/web/settings.js"></script>
+</body>
+</html>
