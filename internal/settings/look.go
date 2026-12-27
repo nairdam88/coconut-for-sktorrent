@@ -28,7 +28,7 @@ type Look struct {
 	P2P     string   `json:"p2p"`
 }
 
-var allParts = []string{"state", "icon", "service", "title", "year", "episode", "code", "flags", "langs", "res", "quality", "size", "pack", "seeds", "torrent", "text"}
+var allParts = []string{"state", "icon", "service", "title", "year", "episode", "code", "flags", "langs", "res", "quality", "rest", "size", "guess", "pack", "seeds", "torrent", "text"}
 
 const (
 	mostLines = 8
@@ -80,7 +80,13 @@ func Presets(page string) []preset {
 		About:   [][]Part{{{What: "flags"}, {What: "size"}, {What: "seeds", Before: "👥 "}}, {{What: "torrent"}}},
 		Between: " • ", Ready: "⚡", Wait: "⏳", Refused: "❌", P2P: "P2P",
 	}
-	return []preset{{"classic", classic(page)}, {"plain", plain}, {"short", short}}
+	// Nuvio shows the quality and the exact size as badges and leaves the text as it is, so here is only what has no badge.
+	nuvio := Look{
+		Name:    [][]Part{{{What: "icon"}, {What: "title", Join: true}, {What: "year", Before: "(", After: ")", Join: true}, {What: "code", Join: true}}},
+		About:   [][]Part{{{What: "flags"}, {What: "rest"}, {What: "guess"}, {What: "seeds", Before: "👥 "}}},
+		Between: " • ", Ready: "⚡", Wait: "⏳", Refused: "❌", P2P: "P2P",
+	}
+	return []preset{{"classic", classic(page)}, {"plain", plain}, {"short", short}, {"nuvio", nuvio}}
 }
 
 // without leaves out details that an older version could switch off.

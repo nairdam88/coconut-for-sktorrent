@@ -54,6 +54,10 @@ func TestLook(t *testing.T) {
 	looks := settings.Presets("en")
 	testkit.Want(t, see(looks[1].Look), "TB ready\n1080p\n--\nFarma (2009)\nSeason 18 • Episode 1\nSK | 1080p\n2.0 GB | Seeders: 9\nFarma S18E01 (SK)[1080p]")
 	testkit.Want(t, see(looks[2].Look), "⚡ 1080p\n--\n🇸🇰 • 2.0 GB • 👥 9\nFarma S18E01 (SK)[1080p]")
+	testkit.Want(t, see(looks[3].Look), "⚡ Farma (2009) S18E01\n--\n🇸🇰 • 👥 9")
+	cam := offer{Result: torrent.Result{Name: "Farma S18 (CZ)[720p][CAM][WEB-DL]", Seeds: 3}, size: 2 << 30, guess: true, quality: torrent.HD720}
+	_, about := cam.written(settings.Options{Look: &looks[3].Look}, titles.Request{}, titles.Title{Names: []string{"X"}})
+	testkit.Want(t, about, "🇨🇿 • CAM • ~2.0 GB • 👥 3") // what has no badge stays in the text
 }
 
 func TestLookIsSaved(t *testing.T) {
@@ -64,4 +68,27 @@ func TestLookIsSaved(t *testing.T) {
 	_, out = x.send(`{"torbox":"good","options":{"show":["size"]}}`) // from a page opened before the update
 	s = x.streams(out["token"].(string), "tt1:18:1")[0]
 	testkit.Want(t, s.Title, "Farma (2008)\n📺 Séria 18 • Epizóda 1\n💿 2.0 GB\n🗂️ Torrent: Farma S18E01 (SK)[1080p]")
+}
+
+func TestFileNameForBadges(t *testing.T) {
+	film := titles.Title{Names: []string{"Perinbaba"}}
+	for _, c := range []struct {
+		name    string
+		quality int
+		want    string
+	}{
+		{"Perinbaba (1985)(CZ/SK)(1080p FullHD BDRemux) = CSFD 76%", torrent.HD1080, "Perinbaba (1985)(CZ-SK)(1080p FullHD BDRemux) [1080p REMUX BluRay]"},
+		{"Perinbaba (1985)(SK/CZ) = CSFD 76%", torrent.SD, "Perinbaba (1985)(SK-CZ) [480p]"},
+		{"Perinbaba (1985)(SK/CZ) = CSFD 76%", torrent.UnknownQuality, "Perinbaba (1985)(SK-CZ)"},
+		{"Film: A? (2024)(CZ)[2160p][WEB-DL][x265][DV][DD5.1]", torrent.UHD4K, "Film A (2024)(CZ)[2160p][WEB-DL][x265][DV][DD5.1] [2160p WEB-DL DV HEVC 5.1]"},
+	} {
+		testkit.Want(t, offer{Result: torrent.Result{Name: c.name}, quality: c.quality}.fileName(titles.Request{}, film), c.want)
+	}
+	pack := offer{Result: torrent.Result{Name: "Farma S18 (SK)[1080p]"}, quality: torrent.HD1080, size: 2 << 30, guess: true}
+	series := titles.Request{Series: true, Season: 18, Episode: 5}
+	testkit.Want(t, pack.fileName(series, titles.Title{Names: []string{"Farma"}}), "Farma S18E05 Farma S18 (SK)[1080p] [1080p]")
+	_, told := pack.stream("", "", settings.Defaults(), series, titles.Title{Names: []string{"Farma"}}).BehaviorHints["videoSize"]
+	testkit.Want(t, told, false) // only a size that is known
+	pack.guess = false
+	testkit.Want(t, pack.stream("", "", settings.Defaults(), series, titles.Title{Names: []string{"Farma"}}).BehaviorHints["videoSize"], 2<<30)
 }

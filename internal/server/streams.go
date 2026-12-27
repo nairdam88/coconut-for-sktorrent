@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"regexp"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -209,12 +210,50 @@ var shownMarks = []struct{ key, text string }{
 func (o offer) stream(base, token string, set settings.Options, r titles.Request, t titles.Title) Stream {
 	name, about := o.written(set, r, t)
 	group := "coconut-" + strings.ReplaceAll(strings.ToLower(strings.Join(o.qualities(), "-")), " ", "")
+	hints := map[string]any{"bingeGroup": group, "notWebReady": true, "filename": o.fileName(r, t)}
+	if o.size > 0 && !o.guess {
+		hints["videoSize"] = o.size
+	}
 	return Stream{
 		Name:          name,
-		Title:         about,
+		Title:         about, // never "description" too, for Stremio they are one field and it would refuse the result
 		URL:           base + "/u/" + token + "/play/" + playPath(r, o.Hash) + "?" + url.Values{"id": {r.ID}, "n": {o.Name}}.Encode(),
-		BehaviorHints: map[string]any{"bingeGroup": group, "notWebReady": true},
+		BehaviorHints: hints,
 	}
+}
+
+// badgeWords are written the way Nuvio's badges ("Fusion style") look for them. What the names always write so is not here.
+var badgeWords = []struct{ key, text string }{
+	{"remux", "REMUX"}, {"bluray", "BluRay"}, {"bdrip", "BluRay"}, {"webdl", "WEB-DL"}, {"webrip", "WEBRip"}, {"hdtv", "HDTV"},
+	{"dv", "DV"}, {"hdr10p", "HDR10+"}, {"hevc", "HEVC"}, {"avc", "AVC"}, {"atmos", "Atmos"}, {"truehd", "TrueHD"}, {"ddp", "DDP"}, {"ch71", "7.1"}, {"ch51", "5.1"},
+}
+
+var (
+	rating    = regexp.MustCompile(`(?i)\s*=\s*[CČ]SFD.*$`)
+	notInFile = regexp.MustCompile(`[\\:*?"<>|\x00-\x1f]+`)
+)
+
+// fileName is not shown. Nuvio looks for its badges there, so they do not depend on what the person chose to see,
+// and it finds the next episode of the same torrent by it.
+func (o offer) fileName(r titles.Request, t titles.Title) string {
+	name := strings.ReplaceAll(rating.ReplaceAllString(o.Name, ""), "/", "-")
+	if r.Series {
+		name = fmt.Sprintf("%s S%sE%s %s", t.Names[0], text.Pad(r.Season), text.Pad(r.Episode), name)
+	}
+	words := []string{}
+	if q := map[int]string{torrent.UHD4K: "2160p", torrent.HD1080: "1080p", torrent.HD720: "720p", torrent.SD: "480p"}[o.quality]; q != "" {
+		words = append(words, q)
+	}
+	has := torrent.Properties(o.Name, o.Category)
+	for _, b := range badgeWords {
+		if has[b.key] {
+			words = append(words, b.text)
+		}
+	}
+	if len(words) > 0 {
+		name += " [" + strings.Join(text.Unique(words), " ") + "]"
+	}
+	return strings.Join(strings.Fields(notInFile.ReplaceAllString(name, " ")), " ")
 }
 
 func playPath(r titles.Request, hash string) string {
