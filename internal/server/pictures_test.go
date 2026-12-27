@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -48,26 +49,51 @@ func TestResolutionOnlyForAFew(t *testing.T) {
 	testkit.Want(t, x.called("details"), 1) // a page that does not say it is not asked again
 }
 
-func TestPlayingGoesBeforeResolutions(t *testing.T) {
-	x := start(t, &fakenet.World{About: fakenet.DetailsPage(mediaInfo), Torrents: farm("Farma S18E01 a", "Farma S18E01 b", "Farma S18E01 c")})
+func TestTwoPagesAtOnceAndFewInAMinute(t *testing.T) {
+	w := &fakenet.World{About: fakenet.DetailsPage(mediaInfo), Torrents: farm("Farma S18E01 a", "Farma S18E01 b", "Farma S18E01 c", "Farma S18E01 d", "Farma S18E01 e", "Farma S18E01 f", "Farma S18E01 g", "Farma S18E01 h")}
+	both := make(chan struct{}, 2)
+	var pages atomic.Int32
+	x := startOn(t, w, fakenet.Trip(func(r *http.Request) (*http.Response, error) {
+		if strings.HasSuffix(r.URL.Path, "details.php") && pages.Add(1) <= 2 { // each of the first two waits for the other
+			both <- struct{}{}
+			for len(both) < 2 {
+				time.Sleep(time.Millisecond)
+			}
+		}
+		return w.RoundTrip(r)
+	}))
 	token := x.profile(nil)
 	set, _ := x.app.store.Get(token)
-	files := x.app.skt.Limits(set.Account).Files
-	files.Gap = 300 * time.Millisecond
-	old := picturesWait
-	defer func() { picturesWait = old }()
-	picturesWait = 50 * time.Millisecond
-	x.streams(token, "tt1:18:1") // one page is read, two more wait
-	if wait := time.Until(files.Turn()); wait > files.Gap {
-		t.Errorf("a film would wait %v, more than one place", wait)
-	}
-	for range 200 {
-		if x.called("details") == 3 {
-			return
+	begin := time.Now()
+	list := x.streams(token, "tt1:18:1")
+	got := 0
+	for _, s := range list {
+		if strings.Contains(s.Name+s.Title, "1080p") {
+			got++
 		}
-		time.Sleep(10 * time.Millisecond)
 	}
-	t.Error("the other pages were never read")
+	testkit.Want(t, []any{len(list), got >= 2, time.Since(begin) < picturesWait}, "[8 true true]")
+	testkit.Want(t, time.Until(x.app.skt.Limits(set.Account).Files.Turn()) <= 0, true) // a film can start at once
+	for range 4 {
+		time.Sleep(50 * time.Millisecond)
+		x.streams(token, "tt1:18:1")
+	}
+	testkit.Want(t, pages.Load(), 6) // the rest only after a minute
+}
+
+func TestNoPagesAfterARefusal(t *testing.T) {
+	w := &fakenet.World{About: fakenet.DetailsPage(mediaInfo), Torrents: farm("Farma S18E01 a", "Farma S18E01 b", "Farma S18E01 c", "Farma S18E01 d", "Farma S18E01 e")}
+	var pages atomic.Int32
+	x := startOn(t, w, fakenet.Trip(func(r *http.Request) (*http.Response, error) {
+		if strings.HasSuffix(r.URL.Path, "details.php") {
+			pages.Add(1)
+			return &http.Response{StatusCode: 429, Header: http.Header{"Retry-After": {"60"}}, Body: http.NoBody, Request: r}, nil
+		}
+		return w.RoundTrip(r)
+	}))
+	testkit.Want(t, len(x.streams(x.profile(nil), "tt1:18:1")), 5) // the list is there anyway
+	time.Sleep(100 * time.Millisecond)
+	testkit.Want(t, pages.Load() <= 2, true)
 }
 
 func TestSlowPageDoesNotHoldTheList(t *testing.T) {

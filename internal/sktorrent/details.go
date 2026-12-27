@@ -141,9 +141,29 @@ func parseTorrentPage(page string) (r torrent.Result, files []torrent.File) {
 }
 
 func (s *Client) Details(ctx context.Context, a Account, hash string) (*Details, error) {
+	return s.details(ctx, a, hash, s.Limits(a).Files)
+}
+
+// Picture is the resolution from the page. It is only a nicety, so it gives up when it would ask too much in a minute.
+// It has its own queue, so a film that somebody starts does not wait behind it.
+func (s *Client) Picture(ctx context.Context, a Account, hash string) (int, error) {
+	l := s.Limits(a)
+	if l.Search.Free() == 0 || l.minute.Free() == 0 || !a.OK() && l.Search.Free() <= 2 { // a guest needs the places for searching
+		return torrent.UnknownQuality, fetch.ErrBusy
+	}
+	if _, err := l.minute.Wait(ctx); err != nil {
+		return torrent.UnknownQuality, err
+	}
+	d, err := s.details(ctx, a, hash, l.pages)
+	if d == nil {
+		return torrent.UnknownQuality, err
+	}
+	return d.Quality, err
+}
+
+func (s *Client) details(ctx context.Context, a Account, hash string, place *fetch.Limiter) (*Details, error) {
 	return s.about.Get(ctx, hash, 40*time.Second, func(ctx context.Context) (*Details, time.Duration, error) {
 		var d *Details
-		place := s.Limits(a).Files
 		if !a.OK() { // SKTorrent counts every page of a guest, not only the searches
 			place = s.Limits(a).Search
 		}

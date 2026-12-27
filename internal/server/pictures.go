@@ -13,20 +13,16 @@ import (
 )
 
 // Some names do not say the resolution. The page of the torrent mostly has MediaInfo, which does.
-// SKTorrent is asked for a few of them, one after another, and the list does not wait long:
+// SKTorrent is asked for a few of them. The list waits only for the first two, which go out together:
 // what comes later is there when the film is opened again. It is kept only in memory, so nobody can read from it what was searched for.
 
-const (
-	picturesAtOnce = 5
-	guestsKeep     = 2 // searches a minute that stay free for a guest, whose pages are counted too
-)
+const picturesAtOnce = 5 // for one opened film
 
-var picturesWait = 1500 * time.Millisecond
+var picturesWait = 2 * time.Second
 
 type pictures struct {
 	mu    sync.Mutex
 	known map[string]int // by hash; also "unknown" when the page does not say it
-	turn  sync.Mutex     // one page at a time
 }
 
 func (p *pictures) get(hash string) (int, bool) {
@@ -80,21 +76,39 @@ func (p *pictures) fill(ctx context.Context, skt *sktorrent.Client, set settings
 		}
 	}
 	if len(ask) > 0 {
-		done := make(chan struct{})
+		first := make(chan struct{}, len(ask))
+		next := make(chan string, len(ask))
+		for _, hash := range ask {
+			next <- hash
+		}
+		close(next)
 		work, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
-		go func() {
-			defer cancel()
-			defer close(done)
-			for _, hash := range ask {
-				if !p.ask(work, skt, set.Account, hash) {
-					return
+		var workers sync.WaitGroup
+		for range sktorrent.PagesAtOnce {
+			workers.Go(func() {
+				for hash := range next {
+					more := p.ask(work, skt, set.Account, hash)
+					first <- struct{}{}
+					if !more {
+						return
+					}
 				}
+			})
+		}
+		done := make(chan struct{})
+		go func() { workers.Wait(); cancel(); close(done) }()
+		late := time.After(picturesWait)
+	wait:
+		for range min(len(ask), sktorrent.PagesAtOnce) {
+			select {
+			case <-first:
+			case <-done: // it gave up early
+				break wait
+			case <-late:
+				break wait
+			case <-ctx.Done():
+				break wait
 			}
-		}()
-		select {
-		case <-done:
-		case <-time.After(picturesWait):
-		case <-ctx.Done():
 		}
 		added += apply()
 	}
@@ -103,30 +117,13 @@ func (p *pictures) fill(ctx context.Context, skt *sktorrent.Client, set settings
 
 // ask returns false when SKTorrent should be left alone now.
 func (p *pictures) ask(ctx context.Context, skt *sktorrent.Client, a sktorrent.Account, hash string) bool {
-	p.turn.Lock()
-	defer p.turn.Unlock()
 	if _, known := p.get(hash); known {
 		return true
 	}
-	// It takes a place only when one is free right now, so a film that somebody starts meanwhile goes first.
-	for wait := time.Until(skt.Limits(a).Files.Turn()); a.OK() && wait > 0; wait = time.Until(skt.Limits(a).Files.Turn()) {
-		select {
-		case <-ctx.Done():
-			return false
-		case <-time.After(wait):
-		}
-	}
-	if ctx.Err() != nil || skt.Limits(a).Search.Free() == 0 || !a.OK() && skt.Limits(a).Search.Free() <= guestsKeep {
-		return false
-	}
-	d, err := skt.Details(ctx, a, hash)
+	quality, err := skt.Picture(ctx, a, hash)
 	if err != nil {
-		return !fetch.Waiting(err)
+		return !fetch.Waiting(err) && ctx.Err() == nil
 	}
-	if d == nil {
-		p.set(hash, torrent.UnknownQuality)
-	} else {
-		p.set(hash, d.Quality)
-	}
+	p.set(hash, quality)
 	return true
 }
