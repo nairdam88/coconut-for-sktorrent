@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-var version = "0.1.0" // a release sets it to its tag
+var version = "0.1.1" // a release sets it to its tag
 
 func newApp(st *store, rt http.RoundTripper) *app {
 	w := newWeb(rt)
