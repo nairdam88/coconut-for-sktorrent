@@ -2,12 +2,12 @@
 /* ---- The look of a result: a list of details, each with an emoji or a word in front. The lines make themselves. ---- */
 const lookTexts = {
   sk: {
-    looks: { classic: "S ikonami", plain: "Len text", short: "Krátky", nuvio: "Nuvio" }, badge: { quality: "Len to, na čo Nuvio nemá odznak.", size: "Len odhad, presnú ukáže odznak." }, before: "pred tým", emoji: "Vložiť emoji",
+    looks: { classic: "S ikonami", plain: "Len text", short: "Krátky" }, before: "pred tým", emoji: "Vložiť emoji",
     details: { title: "Názov a rok", episode: "Séria a epizóda", lang: "Jazyk", quality: "Kvalita", size: "Veľkosť", seeds: "Seederi", torrent: "Názov torrentu" },
     marks: { ready: ["Pripravené (cached)", "Prehrá sa hneď."], wait: ["Najprv sa stiahne", "Ešte nie je cached."], refused: ["Služba ho odmieta", "Asi sa neprehrá."], p2p: ["P2P", "Slovo na začiatku výsledku."], name: ["Názov addonu", "Za značkou. Môže byť prázdny."] },
   },
   en: {
-    looks: { classic: "With icons", plain: "Only text", short: "Short", nuvio: "Nuvio" }, badge: { quality: "Only what Nuvio has no badge for.", size: "Only a guess, a badge shows the exact one." }, before: "in front", emoji: "Insert an emoji",
+    looks: { classic: "With icons", plain: "Only text", short: "Short" }, before: "in front", emoji: "Insert an emoji",
     details: { title: "Title and year", episode: "Season and episode", lang: "Language", quality: "Quality", size: "Size", seeds: "Seeders", torrent: "Torrent name" },
     marks: { ready: ["Ready (cached)", "Plays at once."], wait: ["Downloads first", "Not cached yet."], refused: ["The service refuses it", "It will probably not play."], p2p: ["P2P", "The word at the start of a result."], name: ["Addon name", "After the mark. It can be empty."] },
   },
@@ -52,11 +52,10 @@ function drawLooks() {
 
 function drawDetails() {
   const parts = look().about.flat(), usual = info.looks[options.page][0].look.about.flat(), find = (what) => parts.find((p) => p.what === what) || usual.find((p) => p.what === what);
-  const has = (what) => parts.some((p) => p.what === what);
-  kinds = { lang: has("langs") ? "langs" : "flags", quality: has("rest") ? "rest" : "quality", size: has("guess") ? "guess" : "size" };
+  kinds = { lang: parts.some((p) => p.what === "langs") ? "langs" : "flags" };
   const tail = (what, main) => (parts.some((p) => p.what === main) ? parts : usual).find((p) => p.what === what);
-  tails = { title: tail("year", "title"), size: tail("pack", kinds.size) };
-  const idOf = (what) => ({ langs: "lang", flags: "lang", rest: "quality", guess: "size" })[what] || what, names = lt().details;
+  tails = { title: tail("year", "title"), size: tail("pack", "size") };
+  const idOf = (what) => ({ langs: "lang", flags: "lang" })[what] || what, names = lt().details;
   const on = [...new Set(parts.map((p) => idOf(p.what)))].filter((id) => names[id]);
   const list = $("details");
   list.replaceChildren(...[...on, ...Object.keys(names).filter((id) => !on.includes(id))].map((id) => {
@@ -128,8 +127,7 @@ function emojiRow(input) {
 function drawLook() { drawLooks(); drawDetails(); drawMarks(); }
 
 function drawSamples() {
-  document.querySelectorAll("#details > li[data-id]").forEach((li) => { const id = li.dataset.id, kind = kinds[id] || id;
-    li.querySelector("p").textContent = ["rest", "guess"].includes(kind) ? lt().badge[id] : samples[kind] || ""; });
+  document.querySelectorAll("#details > li[data-id]").forEach((li) => { li.querySelector("p").textContent = samples[kinds[li.dataset.id] || li.dataset.id] || ""; });
 }
 
 // A result as the player shows it, only a long torrent name is cut to one line

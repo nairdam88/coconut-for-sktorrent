@@ -54,10 +54,6 @@ func TestLook(t *testing.T) {
 	looks := settings.Presets("en")
 	testkit.Want(t, see(looks[1].Look), "TB ready\n1080p\n--\nFarma (2009)\nSeason 18 • Episode 1\nSK | 1080p\n2.0 GB | Seeders: 9\nFarma S18E01 (SK)[1080p]")
 	testkit.Want(t, see(looks[2].Look), "⚡ 1080p\n--\n🇸🇰 • 2.0 GB • 👥 9\nFarma S18E01 (SK)[1080p]")
-	testkit.Want(t, see(looks[3].Look), "⚡ Farma (2009) S18E01\n--\n🇸🇰 • 👥 9")
-	cam := offer{Result: torrent.Result{Name: "Farma S18 (CZ)[720p][CAM][WEB-DL]", Seeds: 3}, size: 2 << 30, guess: true, quality: torrent.HD720}
-	_, about := cam.written(settings.Options{Look: &looks[3].Look}, titles.Request{}, titles.Title{Names: []string{"X"}})
-	testkit.Want(t, about, "🇨🇿 • CAM • ~2.0 GB • 👥 3") // what has no badge stays in the text
 }
 
 func TestLookIsSaved(t *testing.T) {

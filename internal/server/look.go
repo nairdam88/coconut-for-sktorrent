@@ -12,8 +12,6 @@ import (
 
 var flags = map[string]string{"CZ": "🇨🇿", "SK": "🇸🇰", "EN": "🇬🇧"}
 
-var noBadge = []string{"AV1", "CAM", "3D"} // of what qualities tells, Nuvio has no badge for these
-
 // qualities is the resolution and everything else that the name tells about the picture and sound.
 func (o offer) qualities() []string {
 	list := []string{}
@@ -68,9 +66,7 @@ func (o offer) values(set settings.Options, r titles.Request, t titles.Title) ma
 	v["langs"], v["flags"] = strings.Join(text.Unique(names), " "), strings.Join(text.Unique(pictures), " / ")
 	if o.guess {
 		v["size"] = "~" + v["size"]
-		v["guess"] = v["size"]
 	}
-	v["rest"] = strings.Join(text.Filter(o.qualities(), func(q string) bool { return text.Contains(noBadge, q) }), " • ")
 	if whole := text.FormatSize(o.Size); o.Size > 0 && whole != text.FormatSize(o.size) {
 		v["pack"] = whole
 	}

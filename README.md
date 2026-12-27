@@ -11,7 +11,7 @@ Vychádza z addonu [Cz-SkTorrent-Stremio-Addon](https://github.com/Judzim/Cz-SkT
 - **Torrent ešte nie je v TorBoxe?** Začne ho sťahovať a vo videu ukáže, koľko je hotovo a koľko ešte zostáva.
 - **Zoznamy na domovskej obrazovke.** Nové, populárne a najsťahovanejšie filmy, seriály a dokumenty, k tomu rozprávky a šport.
 - **Filtre a zoradenie.** Jazyk, kvalita, veľkosť, seederi, slová, ktoré nechceš vidieť.
-- **Výsledky podľa teba.** Zmeníš si poradie, text aj emoji. Pre Nuvio je tu štýl, ktorý kvalitu a veľkosť necháva na jeho odznaky.
+- **Výsledky podľa teba.** Zmeníš si poradie, text aj emoji.
 - **Záloha nastavení.** Uložíš si ich do súboru a načítaš inde. Kľúče a prihlásenie v ňom nie sú, kým ich sám nepridáš.
 - **Debug.** Povie, prečo sa niečo nenašlo a čo pomôže. Jedným tlačidlom zistíš, či ťa SKTorrent práve neodmieta.
 
