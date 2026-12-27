@@ -17,7 +17,7 @@ import (
 	"coconut/internal/server"
 )
 
-var version = "0.1.9" // a release sets it to its tag
+var version = "0.1.10" // a release sets it to its tag
 
 // The program carries its pages along, and its source code, because the licence asks to offer it.
 //
