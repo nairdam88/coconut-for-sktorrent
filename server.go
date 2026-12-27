@@ -44,17 +44,6 @@ func (a *app) handler() http.Handler {
 	a.debugRoutes(mux)
 	mux.HandleFunc("GET /configure", page)
 	mux.HandleFunc("GET /u/{token}/configure", page)
-	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
-		// The older addon's settings address, opened here with the new port
-		if code, ok := strings.CutSuffix(r.URL.Path, "/configure"); ok {
-			if _, err := readOldLink(code); err == nil {
-				page(w, r)
-				return
-			}
-		}
-		http.NotFound(w, r)
-	})
-	mux.HandleFunc("POST /api/old", a.oldSettings)
 	mux.HandleFunc("GET /source.zip", sendSource)
 	mux.HandleFunc("GET /live/{id}/video.mkv", func(w http.ResponseWriter, r *http.Request) { a.live.serve(w, r) })
 	mux.HandleFunc("GET /api/info", a.info)
@@ -281,20 +270,6 @@ func readJSON(w http.ResponseWriter, r *http.Request, out any) bool {
 	return true
 }
 
-// oldSettings only shows what a link of the older addon holds. Nothing is saved until the page is.
-func (a *app) oldSettings(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Old string }
-	if !readJSON(w, r, &in) {
-		return
-	}
-	set, err := readOldLink(in.Old)
-	if err != nil {
-		reply(w, http.StatusUnprocessableEntity, map[string]string{"error": "old"})
-		return
-	}
-	reply(w, 200, view("", set))
-}
-
 func (a *app) saveSettings(w http.ResponseWriter, r *http.Request) {
 	fail := func(status int, code string) { reply(w, status, map[string]string{"error": code}) }
 	in := struct {
@@ -306,7 +281,6 @@ func (a *app) saveSettings(w http.ResponseWriter, r *http.Request) {
 		User       string
 		Password   string
 		Logout     bool
-		Old        string // link of the older addon, its key and login are taken over
 	}{Options: defaults()}
 	if !readJSON(w, r, &in) {
 		return
@@ -317,21 +291,6 @@ func (a *app) saveSettings(w http.ResponseWriter, r *http.Request) {
 		if set, ok = a.store.get(in.Token); !ok {
 			fail(http.StatusNotFound, "link")
 			return
-		}
-	}
-	if in.Old != "" {
-		old, err := readOldLink(in.Old)
-		if err != nil {
-			fail(http.StatusUnprocessableEntity, "old")
-			return
-		}
-		for _, x := range [][2]*string{{&old.TorBox, &set.TorBox}, {&old.RealDebrid, &set.RealDebrid}, {&old.TMDB, &set.TMDB}, {&old.TVDB, &set.TVDB}} {
-			if *x[0] != "" {
-				*x[1] = *x[0]
-			}
-		}
-		if old.Account.ok() {
-			set.Account = old.Account
 		}
 	}
 	set.Options = in.Options.clean()

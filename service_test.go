@@ -232,19 +232,6 @@ func TestP2PManifest(t *testing.T) {
 	}
 }
 
-func TestOldLinkService(t *testing.T) {
-	read := func(v map[string]any) string {
-		s, _ := readOldLink(oldLink(v))
-		return fmt.Sprint(s.Service, " ", s.RealDebrid, " ", s.Trackers, " ", s.Anonymous)
-	}
-	want(t, read(map[string]any{"debridProvider": "realdebrid", "realdebrid": "r", "torbox": "k"}), "realdebrid r true true")
-	want(t, read(map[string]any{"realdebrid": "r"}), "realdebrid r true true")
-	want(t, read(map[string]any{"torbox": "k"}), "torbox  true true")
-	want(t, read(map[string]any{"debridProvider": "p2p"}), "p2p  false true")
-	want(t, read(map[string]any{"debridProvider": "p2p", "p2pTrackery": true}), "p2p  true false")
-	want(t, read(map[string]any{"debridProvider": "p2p", "p2pTrackery": true, "p2pKod": false}), "p2p  true true")
-}
-
 // The packs of a long show are its oldest torrents, two pages behind the newest.
 func TestPackOnTheLastPage(t *testing.T) {
 	w := &world{wiki: `{"labels":{"cs":{"value":"Farma"}},"claims":{"P2529":[{"mainsnak":{"datavalue":{"value":"77"}}}]}}`}

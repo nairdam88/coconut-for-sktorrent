@@ -160,3 +160,13 @@ func unique(list []string) []string {
 	}
 	return out
 }
+
+// first is the first text that is not empty.
+func first(list ...string) string {
+	for _, x := range list {
+		if x != "" {
+			return x
+		}
+	}
+	return ""
+}

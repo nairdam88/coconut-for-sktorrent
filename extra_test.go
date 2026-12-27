@@ -163,7 +163,6 @@ func TestAnonymousIsOffByDefault(t *testing.T) {
 	x := start(t, &world{})
 	set, _ := x.app.store.get(x.profile(func(s *Settings) { s.Anonymous = true }))
 	want(t, set.Anonymous, true)
-	want(t, []any{oldConfig{}.settings().Anonymous, oldConfig{TbKod: true}.settings().Anonymous}, "[true false]")
 }
 
 // "Hide dead torrents" was the same as at least 1 seeder. Who had it on keeps what it did.
@@ -196,4 +195,11 @@ func TestInfoForOwnAddress(t *testing.T) {
 	}
 	want(t, info(false), "local-ip.medicmobile.org 7543 7100")
 	want(t, info(true), "<nil> <nil> <nil>")
+}
+
+// Settings saved by an earlier version keep what was switched off.
+func TestEarlierSettings(t *testing.T) {
+	o := Options{Show: []string{"size"}, SkipDead: true}.clean()
+	about := fmt.Sprint(o.Look.About)
+	want(t, []any{strings.Contains(about, "size"), strings.Contains(about, "seeds"), o.MinSeeds, o.Show}, "[true false 1 []]")
 }

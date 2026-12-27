@@ -6,7 +6,6 @@ const texts = {
     ok: "Adresa funguje.", bad: "Z tohto zariadenia sa na adresu nedá dostať.", http: "Adresa nemá https, Stremio ani Nuvio ju neprijmú.", wait: "Overuje sa…", other: "Na tejto adrese odpovedá iný server.", local: "Túto adresu vidí len samotný server. Zadaj jeho IP adresu v sieti.", wrong: "Zadaj IP adresu alebo doménu.",
     lan: "Domáca sieť", here: "Táto stránka", adviceIp: (p) => `Skontroluj IP adresu. Ak je správna, port ${p} môže blokovať firewall, alebo router blokuje mená, ktoré vedú na domáce adresy (DNS rebind).`, adviceTail: "Na tomto zariadení musí byť zapnutý Tailscale.", adviceDomain: (p) => `Skontroluj doménu, jej https certifikát a či proxy posiela na tento server, port ${p}.`, copied: "Skopírované", copy: "Kopírovať odkaz", dirty: "Zmeny ešte nie sú uložené.",
     err: { noKey: "V kroku 1 chýba kľúč.", noLogin: "V kroku 2 chýba meno alebo heslo.", torbox: "TorBox tento kľúč neprijal.", realdebrid: "Real-Debrid tento kľúč neprijal.", tmdb: "TMDB tento kľúč neprijalo.", tvdb: "TVDB tento kľúč neprijalo.", login: "SKTorrent neprijal meno alebo heslo.", sktorrent: "SKTorrent teraz neodpovedá, skús to o minútu.", link: "Tento odkaz server nepozná.", any: "Nepodarilo sa uložiť." },
-    moved: "Nastavenia sú prenesené. Skontroluj ich a vytvor odkaz.",
     lang: { sk: ["Slovenčina", ""], cz: ["Čeština", ""], en: ["Angličtina", "Aj torrenty bez uvedeného jazyka."], multi: ["Viac jazykov", "Prednosť má torrent s viacerými jazykmi, napríklad CZ/EN."] },
     sort: { ready: ["Pripravené (cached)", "Čo sa prehrá hneď, je hore."], quality: ["Rozlíšenie", "Od 4K nadol."], lang: ["Jazyk", "Podľa tvojho poradia jazykov."], seeds: ["Seederi", "Čo zdieľa viac ľudí, stiahne sa skôr."], size: ["Veľkosť", "Od najväčšieho."] },
     res: { "2160p": "4K", "1080p": "1080p", "720p": "720p", sd: "SD a neuvedené" },
@@ -20,7 +19,6 @@ const texts = {
     ok: "The address works.", bad: "This device cannot reach the address.", http: "The address has no https, Stremio and Nuvio do not accept it.", wait: "Checking…", other: "A different server answers at this address.", local: "Only the server itself can see this address. Enter its IP address in your network.", wrong: "Enter an IP address or a domain.",
     lan: "Home network", here: "This page", adviceIp: (p) => `Check the IP address. If it is right, a firewall may block port ${p}, or the router blocks names that lead to home addresses (DNS rebind).`, adviceTail: "Tailscale must be on on this device.", adviceDomain: (p) => `Check the domain, its https certificate, and that the proxy points to this server, port ${p}.`, copied: "Copied", copy: "Copy link", dirty: "The changes are not saved yet.",
     err: { noKey: "The key is missing in step 1.", noLogin: "The name or password is missing in step 2.", torbox: "TorBox does not accept this key.", realdebrid: "Real-Debrid does not accept this key.", tmdb: "TMDB does not accept this key.", tvdb: "TVDB does not accept this key.", login: "SKTorrent does not accept this name or password.", sktorrent: "SKTorrent is not answering, try in a minute.", link: "The server does not know this link.", any: "Could not save." },
-    moved: "Your settings are here. Check them and create the link.",
     lang: { sk: ["Slovak", ""], cz: ["Czech", ""], en: ["English", "Also torrents that name no language."], multi: ["More languages", "Prefers a torrent with more languages, such as CZ/EN."] },
     sort: { ready: ["Ready (cached)", "What plays at once is on top."], quality: ["Resolution", "From 4K down."], lang: ["Language", "By your order of languages."], seeds: ["Seeders", "More people sharing means a faster download."], size: ["Size", "From the largest."] },
     res: { "2160p": "4K", "1080p": "1080p", "720p": "720p", sd: "SD and unknown" },
@@ -36,7 +34,6 @@ const switches = ["anonymous", "trackers", "langOnly", "readyOnly", "hideAdult",
 const numbers = ["minSeeds", "maxPerRes", "maxResults", "catalogHours"];
 let token = (location.pathname.match(/^\/u\/([0-9a-f]{32})\//) || [])[1] || "";
 let options, info, keys = {}, account = "", changing = {}, loggingOut = false, dirty = false, message = "";
-let old = ""; // link of the older addon
 const t = () => texts[options.page];
 
 document.querySelectorAll("[data-en]").forEach((e) => { e.dataset.sk = e.textContent; });
@@ -74,11 +71,11 @@ function status() {
   const s = $("status");
   $("save").textContent = token ? t().save : t().create;
   $("save").disabled = !!token && !dirty;
-  s.classList.toggle("bad", !["", "saved", "moved"].includes(message));
+  s.classList.toggle("bad", !["", "saved"].includes(message));
   s.classList.toggle("plain", !message);
   away();
   steps();
-  s.textContent = message === "saved" ? t().saved : message === "moved" ? t().moved : message ? t().err[message] || t().err.any : token && dirty ? t().dirty : "";
+  s.textContent = message === "saved" ? t().saved : message ? t().err[message] || t().err.any : token && dirty ? t().dirty : "";
 }
 
 // Where a catalogue is shown. Stremio cannot show it on the home page only.
@@ -248,18 +245,6 @@ function draw() {
   preview();
 }
 
-/* ---- The older addon's settings address, opened here with the new port ---- */
-async function readOld(link) {
-  const r = await fetch("/api/old", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ old: link }) });
-  if (!r.ok) return;
-  const got = await r.json();
-  old = link;
-  options = { ...got.options, page: options.page };
-  keys = got; account = got.account;
-  message = "moved";
-  draw();
-}
-
 /* ---- The link ---- */
 let checking = 0, chosen = false, typing; // chosen: the user picked the address, so it is not changed for a better one
 const ipOf = (a) => (a.match(/^https:\/\/(\d+-\d+-\d+-\d+)\./) || [])[1]?.replaceAll("-", ".");
@@ -360,7 +345,6 @@ $("form").onsubmit = async (e) => {
   const [field, why] = missing() || [];
   if (field) { message = why; status(); field.scrollIntoView({ block: "center" }); field.focus({ preventScroll: true }); return; }
   const body = { token, options };
-  if (old) body.old = old;
   withKey.forEach((k) => { if ($(k).value.trim() || changing[k] && k.startsWith("t") && k !== "torbox") body[k] = $(k).value.trim(); });
   if (loggingOut) body.logout = true;
   if ($("user").value && $("password").value) Object.assign(body, { user: $("user").value, password: $("password").value });
@@ -372,7 +356,6 @@ $("form").onsubmit = async (e) => {
     if (r.ok) {
       take(got);
       history.replaceState(null, "", `/u/${token}/configure`);
-      old = "";
       withKey.forEach((k) => { $(k).value = ""; });
       $("user").value = $("password").value = "";
       loggingOut = dirty = false; changing = {};
@@ -409,9 +392,4 @@ fetch("/api/update").then((r) => r.json()).then(({ mine, version, current }) => 
     else { token = ""; message = "link"; }
   }
   draw();
-  if (/^\/(?!u\/)[^/]+\/configure$/.test(location.pathname)) {
-    const link = location.pathname;
-    history.replaceState(null, "", "/configure"); // the old link holds the key, it does not stay in the address
-    await readOld(link);
-  }
 })();

@@ -34,7 +34,7 @@ func about2(category, order, active, genre string) url.Values {
 	return v
 }
 
-// The ids are those of the older addon, so its settings can move here.
+// The ids stay the same, saved settings hold them.
 var catalogs = []catalog{
 	{id: "skt_movies_trending", kind: "movie", sk: "Populárne filmy", en: "Popular films", params: about2("1", "seeds", "1", "")},
 	{id: "skt_movies_new", kind: "movie", sk: "Nové filmy", en: "New films", params: about2("1", "data", "0", "")},
