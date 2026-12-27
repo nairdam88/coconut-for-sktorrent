@@ -13,7 +13,6 @@ Vychádza z addonu [Cz-SkTorrent-Stremio-Addon](https://github.com/Judzim/Cz-SkT
 - **Filtre a zoradenie.** Jazyk, kvalita, veľkosť, seederi, slová, ktoré nechceš vidieť.
 - **Výsledky podľa teba.** Zmeníš si poradie, text aj emoji.
 - **Debug.** Povie, prečo sa niečo nenašlo a čo pomôže. Jedným tlačidlom zistíš, či ťa SKTorrent práve neodmieta.
-- **Máš starý addon?** Otvor jeho adresu nastavení s portom Coconutu a nastavenia sa prenesú.
 
 Prečo Go? Je ľahký na pamäť aj procesor (na mojom serveri asi 15 MB RAM, keď nič nerobí) a je to jeden súbor pre Windows, Linux aj Mac. Nič netreba inštalovať.
 
