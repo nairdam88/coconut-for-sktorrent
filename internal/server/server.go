@@ -70,6 +70,7 @@ func (a *app) handler() http.Handler {
 	mux.HandleFunc("GET /u/{token}/catalog/{kind}/{id}", a.catalogRoute)
 	mux.HandleFunc("GET /u/{token}/catalog/{kind}/{id}/{extra}", a.catalogRoute)
 	mux.HandleFunc("GET /u/{token}/meta/{kind}/{id}", a.metaRoute)
+	mux.HandleFunc("GET /picture/{id}/{try}", a.pictureRoute)
 	mux.HandleFunc("GET /u/{token}/stream/{kind}/{id}", a.streamRoute)
 	mux.HandleFunc("GET /u/{token}/play/{kind}/{hash}/{s}/{e}", a.playRoute)
 	return mux

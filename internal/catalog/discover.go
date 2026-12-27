@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"log"
 	"maps"
@@ -29,15 +30,21 @@ var (
 )
 
 type Discover struct {
-	skt      *sktorrent.Client
-	titles   *titles.Finder
-	mu       sync.Mutex
-	latest   map[string]string // what each link typed last
-	complete []typed           // searches that fitted on one page
-	groups   map[string]*knownGroup
-	older    map[string]*olderSeasons
-	searches *fetch.Cache[sktorrent.Page]
-	Typing   time.Duration
+	skt       *sktorrent.Client
+	titles    *titles.Finder
+	mu        sync.Mutex
+	latest    map[string]typing // what each link typed last
+	complete  []typed           // searches that fitted on one page
+	suggested []suggested       // suggestions that were not cut
+	wanted    map[string]picture
+	hashes    map[string]string  // the torrent that has the picture of a title
+	rows      *fetch.Cache[bool] // searches for pictures
+	secret    string             // in the addresses of pictures, new at every start
+	groups    map[string]*knownGroup
+	older     map[string]*olderSeasons
+	searches  *fetch.Cache[sktorrent.Page]
+	Typing    time.Duration
+	Quiet     time.Duration // no letter for so long, or longer for who types slowly: the text is finished
 }
 
 type typed struct {
@@ -48,14 +55,15 @@ type typed struct {
 
 type knownGroup struct {
 	*group
-	full bool // there are more torrents than the page showed
-	at   time.Time
+	full      bool // there are more torrents than the page showed
+	suggested bool // SKTorrent's suggestions know it
+	at        time.Time
 }
 
 const freshTime = 10 * time.Minute
 
 func NewDiscover(s *sktorrent.Client, t *titles.Finder) *Discover {
-	return &Discover{skt: s, titles: t, latest: map[string]string{}, groups: map[string]*knownGroup{}, older: map[string]*olderSeasons{}, searches: fetch.NewCache[sktorrent.Page](200), Typing: 300 * time.Millisecond}
+	return &Discover{skt: s, titles: t, latest: map[string]typing{}, wanted: map[string]picture{}, hashes: map[string]string{}, rows: fetch.NewCache[bool](200), secret: rand.Text(), groups: map[string]*knownGroup{}, older: map[string]*olderSeasons{}, searches: fetch.NewCache[sktorrent.Page](200), Typing: 300 * time.Millisecond, Quiet: time.Second}
 }
 
 // torrents searches once there is a free place. An answer that comes too late is ready the next time.
@@ -85,6 +93,7 @@ func (d *Discover) torrents(ctx context.Context, a sktorrent.Account, typing str
 			if p.Full && still() {
 				p = d.second(ctx, a, typing, p)
 			}
+			d.remember(p.Items)
 			d.mu.Lock()
 			if !p.Full {
 				d.complete = append(d.complete, typed{a.Key(), low, p, time.Now()})
@@ -119,14 +128,20 @@ func (d *Discover) second(ctx context.Context, a sktorrent.Account, typing strin
 	return sktorrent.Page{Items: items, Full: next.Full}
 }
 
-func (d *Discover) keep(list []*group, full bool) {
+func (d *Discover) keep(list []*group, full, suggested bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if len(d.groups) > 1000 {
 		clear(d.groups)
 	}
 	for _, g := range list {
-		d.groups[g.kind+"|"+g.id()] = &knownGroup{g, full, time.Now()}
+		x, key := &knownGroup{g, full, suggested, time.Now()}, g.kind+"|"+g.id()
+		if old := d.groups[key]; old != nil && suggested { // a suggestion only adds episodes
+			x = &knownGroup{old.with(g.seasons), old.full || full, true, old.at}
+		} else if old != nil && old.suggested {
+			x = &knownGroup{g.with(old.seasons), old.full || full, true, x.at}
+		}
+		d.groups[key] = x
 	}
 }
 
@@ -139,30 +154,59 @@ func (d *Discover) Results(ctx context.Context, token string, a sktorrent.Accoun
 	if r := []rune(typing); len(r) > 80 {
 		typing = string(r[:80])
 	}
-	if typing = text.Plain(typing); len(text.Letters(typing)) < 3 {
+	typing = text.Plain(typing)
+	x := d.typed(token, typing)
+	if len(text.Letters(typing)) < 3 {
 		return []titles.Meta{}, true
 	}
-	d.mu.Lock()
-	if len(d.latest) > 1000 {
-		clear(d.latest)
+	still := func() bool { return d.still(token, typing) }
+	if !x.letters { // more letters may come. Suggestions need no waiting, the older questions are dropped there
+		select {
+		case <-time.After(d.Typing):
+		case <-ctx.Done():
+		}
+		if !still() {
+			return []titles.Meta{}, false
+		}
 	}
-	d.latest[token] = typing
-	d.mu.Unlock()
-	still := func() bool { d.mu.Lock(); defer d.mu.Unlock(); return d.latest[token] == typing }
-	select {
-	case <-time.After(d.Typing):
-	case <-ctx.Done():
+	ofKind := func(list []*group) []*group { return text.Filter(list, func(g *group) bool { return g.kind == kind }) }
+	var list []*group
+	if x.letters {
+		names, all := d.names(ctx, typing)
+		found := suggestedGroups(names)
+		d.keep(found, !all, true)
+		if list = ofKind(found); len(found) > 0 && len(list) == 0 {
+			return []titles.Meta{}, true // everything is of the other kind
+		}
+		if len(found) == 0 && !d.quiet(ctx, token, x) {
+			return []titles.Meta{}, false
+		}
 	}
-	if !still() {
-		return []titles.Meta{}, false
+	if len(list) == 0 {
+		var more []*group
+		var wg sync.WaitGroup
+		if !x.letters {
+			wg.Go(func() {
+				names, all := d.names(ctx, typing)
+				more = suggestedGroups(names)
+				d.keep(more, !all, true)
+			})
+		}
+		p, err := d.torrents(ctx, a, typing, still)
+		list = groups(p.Items)
+		if err == nil {
+			d.keep(list, p.Full, false)
+		}
+		wg.Wait()
+		for _, g := range more {
+			if !slices.ContainsFunc(list, func(x *group) bool { return x.key == g.key }) {
+				list = append(list, g)
+			}
+		}
+		if list = ofKind(list); err != nil && len(list) == 0 {
+			return []titles.Meta{}, false
+		}
 	}
-	p, err := d.torrents(ctx, a, typing, still)
-	if err != nil {
-		return []titles.Meta{}, false
-	}
-	list := groups(p.Items)
-	d.keep(list, p.Full)
-	list = text.Filter(list, func(g *group) bool { return g.kind == kind })
 	wanted := text.Letters(typing)
 	rank := func(g *group) int {
 		best := 2
@@ -178,7 +222,11 @@ func (d *Discover) Results(ctx context.Context, token string, a sktorrent.Accoun
 	sort.SliceStable(list, func(i, j int) bool { return rank(list[i]) < rank(list[j]) })
 	metas = []titles.Meta{}
 	for _, g := range list {
-		metas = append(metas, g.meta())
+		m := g.meta()
+		if g.hash == "" {
+			m.Poster = d.pictureOf(picture{g: g, account: a, token: token, typed: x})
+		}
+		metas = append(metas, m)
 	}
 	return metas, true
 }
@@ -236,7 +284,24 @@ func (d *Discover) findOlder(ctx context.Context, a sktorrent.Account, g *knownG
 		}
 		return nil, err
 	}
-	old, err := find(g.names[0], "ASC", 1) // the open page waits for this one
+	// Suggestions know a whole season and cost no search, but only when it has fewer names than they give at most.
+	suggest := func(s int) (seasons map[int]season, all bool) {
+		names, err := d.skt.Suggest(ctx, text.Plain(g.names[0])+" S"+text.Pad(s), func() bool { return true })
+		for _, o := range suggestedGroups(names) {
+			if o.key == g.key {
+				seasons = o.seasons
+			}
+		}
+		return seasons, err == nil && len(names) < sktorrent.SuggestMost
+	}
+	var old map[int]season
+	var err error
+	if g.suggested {
+		old, _ = suggest(1)
+	}
+	if old == nil && (a.OK() || !g.suggested) { // guests have too few searches
+		old, err = find(g.names[0], "ASC", 1) // the open page waits for this one
+	}
 	if err != nil {
 		return err
 	}
@@ -263,7 +328,18 @@ func (d *Discover) findOlder(ctx context.Context, a sktorrent.Account, g *knownG
 	started()
 	empty := 0
 	for _, s := range missing {
-		got, err := find(g.names[0]+" S"+text.Pad(s), "DESC", 3)
+		var got map[int]season
+		all := false
+		if g.suggested {
+			select {
+			case <-time.After(2 * sktorrent.SuggestGap): // somebody may be typing
+			case <-ctx.Done():
+			}
+			got, all = suggest(s)
+		}
+		if !all {
+			got, err = find(g.names[0]+" S"+text.Pad(s), "DESC", 3)
+		}
 		if err != nil {
 			return err
 		}
@@ -287,17 +363,26 @@ func (d *Discover) findOlder(ctx context.Context, a sktorrent.Account, g *knownG
 func (d *Discover) Meta(ctx context.Context, a sktorrent.Account, page string, r titles.Request, kind string) (m titles.Meta, done bool) {
 	key := kind + "|" + r.ID
 	wanted := groupKey(kind, r.Names, r.Year)
-	load := func(ctx context.Context) {
-		p, err := d.torrents(ctx, a, text.Plain(r.Names[0]), func() bool { return true })
-		if err != nil {
-			return
-		}
+	found := func(p sktorrent.Page, known *knownGroup) bool {
+		d.remember(p.Items)
 		for _, g := range groups(p.Items) {
 			if g.key == wanted {
+				x := &knownGroup{g, p.Full, false, time.Now()}
+				if known != nil {
+					x = &knownGroup{g.with(known.seasons), p.Full || known.full, true, time.Now()}
+				}
 				d.mu.Lock()
-				d.groups[key] = &knownGroup{g, p.Full, time.Now()}
+				d.groups[key] = x
 				d.mu.Unlock()
+				return true
 			}
+		}
+		return false
+	}
+	name := text.Plain(r.Names[0])
+	load := func(ctx context.Context) {
+		if p, err := d.torrents(ctx, a, name, func() bool { return true }); err == nil {
+			found(p, nil)
 		}
 	}
 	read := func() *knownGroup { d.mu.Lock(); defer d.mu.Unlock(); return d.groups[key] }
@@ -305,6 +390,19 @@ func (d *Discover) Meta(ctx context.Context, a sktorrent.Account, page string, r
 	if g == nil {
 		load(ctx)
 		g = read()
+	} else if g.hash == "" { // only suggested so far. Playing asks for the same pages, so they are not lost
+		if kind == "series" && g.full {
+			d.fill(a, g)
+		}
+		for _, what := range []string{name, name + " " + text.Itoa(r.Year)} {
+			p, err := d.skt.Search(ctx, a, what, "0")
+			if err != nil || found(p, g) || !p.Full || r.Year == 0 {
+				break
+			}
+		}
+		if x := read(); x != nil {
+			g = x
+		}
 	} else if time.Since(g.at) > freshTime {
 		go load(context.WithoutCancel(ctx)) // a new episode shows the next time
 	}
@@ -320,7 +418,9 @@ func (d *Discover) Meta(ctx context.Context, a sktorrent.Account, page string, r
 	var about *sktorrent.Details
 	var imdb *titles.Meta
 	var wg sync.WaitGroup
-	wg.Go(func() { about, _ = d.skt.Details(ctx, a, g.hash) })
+	if g.hash != "" && (a.OK() || d.skt.Limits(a).Search.Free() > 1) { // the last place of a guest is for playing
+		wg.Go(func() { about, _ = d.skt.Details(ctx, a, g.hash) })
+	}
 	if kind == "movie" {
 		wg.Go(func() { imdb = d.titles.Film(ctx, r.Names, r.Year) })
 		wg.Wait()

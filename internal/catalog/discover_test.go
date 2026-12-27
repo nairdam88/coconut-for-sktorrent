@@ -9,6 +9,7 @@ import (
 	"coconut/internal/fetch"
 	"coconut/internal/sktorrent"
 	"coconut/internal/testkit"
+	"coconut/internal/text"
 	"coconut/internal/titles"
 	"coconut/internal/torrent"
 )
@@ -65,14 +66,17 @@ func TestSearchReadsSecondPage(t *testing.T) {
 	}
 	testkit.Want(t, films(), "[Unos (2017)]")
 	testkit.Want(t, films(), "[Unos (2017)]")
-	testkit.Want(t, len(w.Calls), 2) // both pages once
+	searches := func() int {
+		return len(text.Filter(w.Calls, func(c string) bool { return strings.HasPrefix(c, "search ") }))
+	}
+	testkit.Want(t, searches(), 2) // both pages once
 	// With one place left, it is kept for opening a film.
 	x = newSearch(w)
 	for range 2 {
 		x.skt.Limits(sktorrent.Account{}).Search.Wait(t.Context())
 	}
 	testkit.Want(t, films(), "[]")
-	testkit.Want(t, len(w.Calls), 3)
+	testkit.Want(t, searches(), 3)
 }
 
 func TestDirectHash(t *testing.T) {

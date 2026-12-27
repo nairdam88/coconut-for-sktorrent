@@ -51,8 +51,19 @@ func (a *app) catalogRoute(w http.ResponseWriter, r *http.Request) {
 			reply(w, 200, map[string]any{"metas": []titles.Meta{}})
 			return
 		}
+		if strings.HasPrefix(r.UserAgent(), "NuvioTV/") { // it waits a minute, the others about 5 seconds
+			longer, stop := context.WithTimeout(r.Context(), searchTimeTV)
+			defer stop()
+			ctx = longer
+		}
 		metas, _ := a.discover.Results(ctx, token, set.Account, m[1], kind)
-		answer(w, false, "metas", catalog.InLanguage(metas, set.Page))
+		metas = catalog.InLanguage(metas, set.Page)
+		for i, x := range metas {
+			if strings.HasPrefix(x.Poster, catalog.PicturePath) {
+				metas[i].Poster = baseURL(r) + x.Poster
+			}
+		}
+		answer(w, false, "metas", metas)
 		return
 	}
 	c := settings.CatalogByID(id)
@@ -62,6 +73,27 @@ func (a *app) catalogRoute(w http.ResponseWriter, r *http.Request) {
 	}
 	metas, done := a.shelf.List(ctx, set.Account, c, skip, time.Duration(set.CatalogHours)*time.Hour)
 	answer(w, done, "metas", catalog.InLanguage(metas, set.Page))
+}
+
+const searchTimeTV = 10 * time.Second
+
+// pictureRoute leads to the picture of a title from the search row, or draws a card with its name.
+func (a *app) pictureRoute(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 4500*time.Millisecond) // Nuvio waits 5 s for a picture
+	defer cancel()
+	address, name, year := a.discover.Picture(ctx, r.PathValue("id"))
+	h := w.Header()
+	h.Set("Cache-Control", "no-store")
+	switch {
+	case address != "":
+		http.Redirect(w, r, address, http.StatusFound)
+	case name == "":
+		http.NotFound(w, r)
+	default:
+		h.Set("Content-Type", "image/svg+xml")
+		h.Set("Content-Security-Policy", "default-src 'none'")
+		w.Write(catalog.Card(name, year))
+	}
 }
 
 func (a *app) metaRoute(w http.ResponseWriter, r *http.Request) {

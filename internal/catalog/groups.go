@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 
 	"coconut/internal/text"
@@ -70,6 +71,16 @@ func addSeason(to map[int]season, n int, x season) {
 	if old, ok := to[n]; !ok || old.guess && !x.guess || old.guess == x.guess && x.last > old.last {
 		to[n] = x
 	}
+}
+
+// with adds seasons to a copy.
+func (g *group) with(seasons map[int]season) *group {
+	x := *g
+	x.seasons = maps.Clone(g.seasons)
+	for n, y := range seasons {
+		addSeason(x.seasons, n, y)
+	}
+	return &x
 }
 
 func groupKey(kind string, names []string, year int) string {

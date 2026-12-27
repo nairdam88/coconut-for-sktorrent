@@ -113,7 +113,7 @@ func TestStremioSearch(t *testing.T) {
 	testkit.Want(t, each(find("movie", "Párty Shore"), "name"), "[Party Shore film (2020)]")
 	testkit.Want(t, each(find("series", "party shore slov"), "name"), "[Party Shore Slovensko]") // from the shorter search
 	testkit.Want(t, find("series", "pa"), "[]")
-	testkit.Want(t, w.Calls, "[search Party Shore #0]")
+	testkit.Want(t, []int{x.called("search "), x.called("suggest ")}, "[1 1]") // the text came at once
 
 	id := each(shows, "id")[0].(string)
 	meta := x.json(on + "/meta/series/" + url.PathEscape(id) + ".json")["meta"]
@@ -128,7 +128,7 @@ func TestStremioSearch(t *testing.T) {
 func TestTypingSendsOneSearch(t *testing.T) {
 	w := &fakenet.World{Torrents: []torrent.Result{{Hash: testkit.Hash("1"), Name: "Farma S18E70"}}}
 	x := start(t, w)
-	x.app.discover.Typing = 80 * time.Millisecond
+	x.app.discover.Typing, x.app.discover.Quiet = 80*time.Millisecond, 20*time.Millisecond
 	_, out := x.send(`{"torbox":"good","options":{"searchRow":true}}`)
 	done := make(chan int)
 	for i, text := range []string{"far", "farm", "farma"} {
@@ -138,7 +138,7 @@ func TestTypingSendsOneSearch(t *testing.T) {
 		}()
 	}
 	testkit.Want(t, <-done+<-done+<-done, 1)
-	testkit.Want(t, w.Calls, "[search farma #0]")
+	testkit.Want(t, w.Calls, "[suggest farm csfd search farma #0]") // the suggestions know nothing, so one search is made when the typing stops
 }
 
 func TestOlderSeasons(t *testing.T) {

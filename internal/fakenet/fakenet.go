@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"coconut/internal/text"
 	"coconut/internal/torrent"
@@ -33,15 +35,20 @@ type World struct {
 	Sparql   string // answer of the query service, empty = out of order
 	WikiBusy int    // so many answers only say that the search is busy
 	Bodies   string
-	Cine     string        // what Cinemeta finds by name
-	Hold     chan struct{} // the search for season 17 waits until this is closed
-	About    string        // a torrent's own page
+	Cine     string                          // what Cinemeta finds by name
+	Hold     chan struct{}                   // the search for season 17 waits until this is closed
+	About    string                          // a torrent's own page
+	NoNames  bool                            // SKTorrent has no suggestions any more
+	Slow     func(path string) time.Duration // how long an answer takes
 	RD       *RealDebrid
 }
 
 func (w *World) RoundTrip(r *http.Request) (*http.Response, error) {
 	if w.Hold != nil && strings.HasSuffix(r.URL.Query().Get("search"), " S17") {
 		<-w.Hold
+	}
+	if w.Slow != nil {
+		time.Sleep(w.Slow(r.URL.Path))
 	}
 	w.Lock()
 	defer w.Unlock()
@@ -117,6 +124,31 @@ func (w *World) RoundTrip(r *http.Request) (*http.Response, error) {
 	case strings.Contains(path, "csfd.cz"):
 		note("csfd")
 		fmt.Fprint(res, `<title>Making sure you're not a bot!</title>`)
+	case strings.HasSuffix(path, "/search.php"): // the suggestions of SKTorrent's own search box
+		note("suggest %s", q.Get("term"))
+		names, words := []string{}, strings.Fields(text.Words(q.Get("term")))
+		for _, x := range w.Torrents {
+			unsought := func(s string) bool {
+				return len([]rune(s)) < 3 || strings.Contains(" for from how the who with ", " "+s+" ")
+			}
+			in, fits := slices.DeleteFunc(strings.Fields(text.Words(x.Name)), unsought), false
+			for _, word := range words {
+				if unsought(word) {
+					continue
+				}
+				if fits = slices.ContainsFunc(in, func(s string) bool { return strings.HasPrefix(s, word) }); !fits {
+					break
+				}
+			}
+			if fits && len(names) < 30 && len(q.Get("term")) > 3 {
+				names = append(names, html.EscapeString(x.Name))
+			}
+		}
+		if w.NoNames {
+			res.WriteHeader(404)
+			break
+		}
+		json.NewEncoder(res).Encode(names)
 	case strings.HasSuffix(path, "torrents_v2.php"):
 		what := "search " + q.Get("search")
 		if q.Get("category") != "0" {

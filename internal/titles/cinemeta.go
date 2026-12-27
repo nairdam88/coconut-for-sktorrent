@@ -134,6 +134,29 @@ func (t *Finder) AnyName(ctx context.Context, names []string, year int, kind str
 	return nil
 }
 
+// PosterOf finds the picture of a film by its name, only when exactly that name of that year is known.
+func (t *Finder) PosterOf(ctx context.Context, names []string, year int) string {
+	if year == 0 {
+		return ""
+	}
+	x, err := t.posters.Get(ctx, fmt.Sprint(year, names), 6*time.Second, func(ctx context.Context) (string, time.Duration, error) {
+		for _, n := range text.Unique([]string{text.Last(names), names[0]}) {
+			var data struct{ Metas []cineItem }
+			if err := t.Web.GetJSON(ctx, 3*time.Second, "https://v3-cinemeta.strem.io/catalog/movie/top/search="+fetch.PathEscape(n)+".json", nil, &data); err != nil {
+				return "", 0, err
+			}
+			if x := chooseItem(data.Metas, n, year, "movie"); x != nil && strings.HasPrefix(x.Poster, "https://") {
+				return x.Poster, 24 * time.Hour, nil
+			}
+		}
+		return "", 24 * time.Hour, nil
+	})
+	if err != nil {
+		return ""
+	}
+	return x
+}
+
 // Film reads the whole IMDb item. Without a year it could be another film of the same name. The two names of a torrent
 // can lead to two films ("Unos / Kidnapping" of 2017), then the one that is known under more of the names is right.
 func (t *Finder) Film(ctx context.Context, names []string, year int) *Meta {

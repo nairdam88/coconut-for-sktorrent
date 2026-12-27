@@ -5,6 +5,7 @@ Nový addon pre Stremio a Nuvio, ktorý hľadá filmy a seriály na SKTorrente. 
 Vychádza z addonu [Cz-SkTorrent-Stremio-Addon](https://github.com/Judzim/Cz-SkTorrent-Stremio-Addon), ale je celý prepísaný do Go a pribudlo veľa nových funkcií. Tu sú tie najdôležitejšie:
 
 - **TorBox, Real-Debrid alebo P2P.** Na P2P netreba žiadnu platenú službu.
+- **Výsledky už od tretieho písmena.** V hľadaní Stremia a Nuvia vidíš filmy a seriály zo SKTorrentu, už kým píšeš. Píš pokojne aj pomaly ovládačom na TV, limit hľadaní ti to neminie. Zapni „Výsledky v hľadaní Stremia“.
 - **Otvoriť podľa ID.** Addon nevie nájsť tvoj torrent? Do hľadania napíš `skt-` a ID torrentu, alebo vlož celú adresu zo SKTorrentu. Otvorí sa presne ten. Najprv zapni „Výsledky v hľadaní Stremia“.
 - **Nájde aj lokálne veci.** Hľadá podľa ČSFD a podľa slovenských, českých a anglických názvov. Netreba žiadne API kľúče.
 - **Správna epizóda z balíka.** Keď si nie je istý, radšej neprehrá nič ako zlú epizódu.
@@ -113,6 +114,6 @@ Coconut is an addon for Stremio and Nuvio that finds Czech and Slovak films and 
 
 Download the file for your system from [Releases](../../releases/latest), run it and open http://localhost:7100/configure. The settings page starts in Slovak, press English at the top. When a new version comes out, "Update now" at the top of that page installs it (not in 0.1.1 and older, replace those by hand once).
 
-Can't find a torrent? Turn on "Results in Stremio search" and search for `skt-` and the torrent ID.
+Turn on "Results in Stremio search" and SKTorrent's films and shows appear while you type, from the third letter. Typing slowly with a TV remote is fine, it doesn't use up your searches. Can't find a torrent? Search for `skt-` and the torrent ID.
 
 Coconut doesn't store or share any films, it only helps you search. What you open is your choice and your responsibility.

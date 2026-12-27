@@ -52,6 +52,7 @@ type Finder struct {
 	cache     *fetch.Cache[Title]
 	found     *fetch.Cache[*cineItem]
 	films     *fetch.Cache[*Meta]
+	posters   *fetch.Cache[string]
 	Wiki      *wiki
 	Keyed     *keyed
 	mu        sync.Mutex
@@ -59,7 +60,7 @@ type Finder struct {
 }
 
 func New(w *fetch.Client) *Finder {
-	return &Finder{Web: w, cache: fetch.NewCache[Title](2000), found: fetch.NewCache[*cineItem](5000), films: fetch.NewCache[*Meta](500), Wiki: NewWiki(w, ""), Keyed: &keyed{web: w, tokens: map[string]tvdbToken{}}}
+	return &Finder{Web: w, cache: fetch.NewCache[Title](2000), found: fetch.NewCache[*cineItem](5000), films: fetch.NewCache[*Meta](500), posters: fetch.NewCache[string](2000), Wiki: NewWiki(w, ""), Keyed: &keyed{web: w, tokens: map[string]tvdbToken{}}}
 }
 
 type Request struct {

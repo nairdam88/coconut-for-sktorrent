@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"coconut/internal/fetch"
@@ -68,11 +69,15 @@ type Client struct {
 	torrents *fetch.Cache[*torrent.Torrent]
 	about    *fetch.Cache[*Details]
 	health   *fetch.Cache[Health]
+	names    *fetch.Cache[[]string]
+	suggest  *fetch.Limiter
+	noNames  atomic.Int64 // until when the suggestions are not asked
 }
 
 func New(w *fetch.Client) *Client {
 	s := &Client{Web: w, guests: newLimits(4), accounts: map[string]*limits{}, login: &fetch.Limiter{Gap: 2 * time.Second, Max: 20, Window: 10 * time.Minute, Pause: &fetch.Pause{}},
-		pages: fetch.NewCache[Page](2000), torrents: fetch.NewCache[*torrent.Torrent](300), about: fetch.NewCache[*Details](1000), health: fetch.NewCache[Health](100)}
+		pages: fetch.NewCache[Page](2000), torrents: fetch.NewCache[*torrent.Torrent](300), about: fetch.NewCache[*Details](1000), health: fetch.NewCache[Health](100), names: fetch.NewCache[[]string](300)}
+	s.suggest = &fetch.Limiter{Gap: SuggestGap, Pause: s.guests.Search.Pause}
 	s.explain(s.guests, false)
 	s.login.Told = func(_ bool, wait time.Duration) { w.Tell(fetch.Limit{Who: "SKTorrent", Why: "login", Wait: wait}) }
 	return s
