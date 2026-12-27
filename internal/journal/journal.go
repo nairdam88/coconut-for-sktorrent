@@ -24,7 +24,7 @@ type Step struct {
 	N     int      `json:"n"`
 	Of    int      `json:"of"`
 	Error string   `json:"error,omitempty"`
-	Names []string `json:"names,omitempty"` // some of the torrents that were left out
+	Names []string `json:"names,omitempty"` // the torrents that were left out; of "all" those that were found, of "order" all in their new order
 }
 
 func (s Step) String() string {
@@ -197,8 +197,6 @@ func Why(steps []Step, names []string, err error) string {
 	}
 	return "settings"
 }
-
-func Few(names []string) []string { return names[:min(len(names), 8)] }
 
 func JoinSteps(steps []Step) string {
 	out := make([]string, len(steps))

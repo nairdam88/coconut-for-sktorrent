@@ -304,3 +304,36 @@ func TestLimitsAreExplained(t *testing.T) {
 		}
 	}
 }
+
+// The page goes from what was found to the result by taking the names away, so every one has to be there.
+func TestDebugHasTheWholeWay(t *testing.T) {
+	w := &fakenet.World{}
+	for i, name := range []string{"Farma S18E01 (SK)[1080p] a", "Farma S18E01 (SK)[1080p] b", "Farma S18E01 (SK)[720p]", "Farma S18E01 (SK)[2160p]", "Farma S18E02 (SK)[1080p]", "Farma S18E01 (SK)[1080p] x265"} {
+		w.Torrents = append(w.Torrents, torrent.Result{Hash: testkit.Hash(fmt.Sprint(i + 1)), Name: name, Seeds: 9 - i})
+	}
+	x := start(t, w)
+	_, out := x.send(`{"torbox":"good","options":{"exclude":["x265"],"res":["1080p","720p","sd"],"maxPerRes":1,"maxResults":1}}`)
+	x.json("/u/" + out["token"].(string) + "/stream/series/tt1:18:1.json")
+	e, left, way := x.journal()[0], map[string]bool{}, []string{}
+	for _, s := range e.Steps {
+		switch s.What {
+		case "all":
+			for _, n := range s.Names {
+				left[n] = true
+			}
+		case "names", "search", "picture":
+			continue
+		case "order":
+			testkit.Want(t, len(s.Names), len(left))
+		default:
+			for _, n := range s.Names {
+				testkit.Want(t, left[n], true)
+				delete(left, n)
+			}
+		}
+		way = append(way, fmt.Sprint(s.What, " ", s.Text, " ", len(left)))
+		testkit.Want(t, len(left), s.N)
+	}
+	testkit.Want(t, strings.Join(way, "; "), "all  6; title  6; episode  5; words x265 4; res 1080p, 720p, sd 3; order ready, quality, lang, seeds, size 3; perres 1 2; most 1 1")
+	testkit.Want(t, []any{len(left), e.Shown, left["Farma S18E01 (SK)[1080p] a"]}, "[1 1 true]")
+}

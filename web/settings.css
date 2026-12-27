@@ -212,6 +212,14 @@ summary { width: fit-content; min-height: 44px; padding-top: 12px; font-weight: 
 .steps, .steps ul { margin: 0; padding: 0; list-style: none; }
 .steps > li { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 0 16px; padding: 6px 0 4px; border-top: 1px solid; border-color: color-mix(in srgb, currentColor 25%, transparent); overflow-wrap: anywhere; }
 .steps ul { grid-column: 2; padding-bottom: 6px; font-size: 16px; }
+.steps > .flow { display: block; padding: 12px 0; }
+.flow h3 { display: flex; justify-content: space-between; gap: 16px; font-size: 19px; line-height: 1.25; }
+.flow h3 span:last-child { flex: none; font-variant-numeric: tabular-nums; }
+.flow b, .flow > p { display: block; margin-top: 8px; font-size: 16px; }
+.flow ul, .flow ol { margin: 0; padding: 0 0 0 30px; font-size: 16px; }
+.flow .gone { list-style: "✕  "; }
+.flow .gone li { opacity: .75; text-decoration: line-through; }
+.steps > .flow.result { border-top: 3px solid; }
 .empty { padding: 40px var(--pad); border: 2px solid var(--ink); font-size: 22px; font-weight: 700; }
 @media (max-width: 640px) { article, .steps > li { grid-template-columns: minmax(0, 1fr); } .steps ul { grid-column: 1; } }
 .row .tip { margin-top: 2px; font-size: 15px; opacity: .7; }

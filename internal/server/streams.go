@@ -128,35 +128,36 @@ func resName(q int) string {
 // choose filters and sorts. The steps tell how many torrents each setting left.
 func choose(list []offer, set settings.Options) ([]offer, []journal.Step) {
 	var notes []journal.Step
-	keep := func(label string, on bool, ok func(offer) bool) {
+	keep := func(label, value string, on bool, ok func(offer) bool) {
 		if !on {
 			return
 		}
-		before := list
-		if list = text.Filter(before, ok); len(list) < len(before) {
-			gone := []string{}
-			for _, o := range before {
-				if !ok(o) {
-					gone = append(gone, o.Name)
-				}
+		before, gone := list, []string{}
+		list = text.Filter(before, func(o offer) bool { // asks once for each, the last two count
+			fits := ok(o)
+			if !fits {
+				gone = append(gone, o.Name)
 			}
-			notes = append(notes, journal.Step{What: label, N: len(list), Of: len(before), Names: journal.Few(gone)})
+			return fits
+		})
+		if len(gone) > 0 {
+			notes = append(notes, journal.Step{What: label, Text: value, N: len(list), Of: len(before), Names: gone})
 		}
 	}
-	keep("words", len(set.Exclude) > 0, func(o offer) bool {
+	keep("words", strings.Join(set.Exclude, ", "), len(set.Exclude) > 0, func(o offer) bool {
 		return len(text.Filter(set.Exclude, func(w string) bool { return torrent.Blocked(w, o.Name, o.Category) })) == 0
 	})
-	keep("adult", set.HideAdult, func(o offer) bool { return !torrent.Adult(o.Result) })
-	keep("lang", set.LangOnly, func(o offer) bool { return torrent.LanguageFits(set.Lang, torrent.Languages(o.Name)) })
-	keep("res", len(set.Res) < len(settings.AllRes), func(o offer) bool {
+	keep("adult", "", set.HideAdult, func(o offer) bool { return !torrent.Adult(o.Result) })
+	keep("lang", strings.Join(set.Lang, ", "), set.LangOnly, func(o offer) bool { return torrent.LanguageFits(set.Lang, torrent.Languages(o.Name)) })
+	keep("res", strings.Join(set.Res, ", "), len(set.Res) < len(settings.AllRes), func(o offer) bool {
 		if r := resName(o.quality); r != "" {
 			return text.Contains(set.Res, r)
 		}
 		return text.Contains(set.Res, "sd") // old rips rarely say their resolution
 	})
-	keep("size", set.MaxSize > 0, func(o offer) bool { return o.size > 0 && float64(o.size) <= set.MaxSize*(1<<30) })
-	keep("seeds", set.MinSeeds > 0, func(o offer) bool { return o.ready || o.Seeds >= set.MinSeeds })
-	keep("ready", set.ReadyOnly, func(o offer) bool { return o.ready })
+	keep("size", fmt.Sprint(set.MaxSize, " GB"), set.MaxSize > 0, func(o offer) bool { return o.size > 0 && float64(o.size) <= set.MaxSize*(1<<30) })
+	keep("seeds", fmt.Sprint(set.MinSeeds), set.MinSeeds > 0, func(o offer) bool { return o.ready || o.Seeds >= set.MinSeeds })
+	keep("ready", "", set.ReadyOnly, func(o offer) bool { return o.ready })
 
 	score := map[string]func(offer) float64{
 		"ready": func(o offer) float64 {
@@ -181,23 +182,16 @@ func choose(list []offer, set settings.Options) ([]offer, []journal.Step) {
 		}
 		return false
 	})
-	all := list
-	if set.MaxPerRes > 0 {
-		used := map[int]int{}
-		list = text.Filter(list, func(o offer) bool { used[o.quality]++; return used[o.quality] <= set.MaxPerRes })
-	}
-	if set.MaxResults > 0 && len(list) > set.MaxResults {
-		list = list[:set.MaxResults]
-	}
-	if len(list) < len(all) {
-		gone := []string{}
-		for _, o := range all {
-			if len(text.Filter(list, func(x offer) bool { return x.Hash == o.Hash && x.Name == o.Name })) == 0 {
-				gone = append(gone, o.Name)
-			}
+	if len(list) > 1 {
+		names := make([]string, len(list))
+		for i, o := range list {
+			names[i] = o.Name
 		}
-		notes = append(notes, journal.Step{What: "most", N: len(list), Of: len(all), Names: journal.Few(gone)})
+		notes = append(notes, journal.Step{What: "order", Text: strings.Join(set.Sort, ", "), N: len(list), Of: len(list), Names: names})
 	}
+	used, place := map[int]int{}, 0
+	keep("perres", fmt.Sprint(set.MaxPerRes), set.MaxPerRes > 0, func(o offer) bool { used[o.quality]++; return used[o.quality] <= set.MaxPerRes })
+	keep("most", fmt.Sprint(set.MaxResults), set.MaxResults > 0, func(offer) bool { place++; return place <= set.MaxResults })
 	return list, notes
 }
 

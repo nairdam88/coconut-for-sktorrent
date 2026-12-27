@@ -90,14 +90,14 @@ func (a *app) p2pStreams(ctx context.Context, set settings.Settings, r titles.Re
 	var steps []journal.Step
 	n := len(list) - len(unread)
 	if len(unread) > 0 {
-		step := journal.Step{What: "files", N: n, Of: len(list), Names: journal.Few(unread), Error: "later"}
+		step := journal.Step{What: "files", N: n, Of: len(list), Names: unread, Error: "later"}
 		if !set.Account.OK() {
 			step.Error = "login"
 		}
 		steps = append(steps, step)
 	}
 	if len(without) > 0 {
-		steps = append(steps, journal.Step{What: "inside", N: len(out), Of: n, Names: journal.Few(without)})
+		steps = append(steps, journal.Step{What: "inside", N: len(out), Of: n, Names: without})
 	}
 	return out, steps
 }

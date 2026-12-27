@@ -167,10 +167,13 @@ func (f *Finder) Find(ctx context.Context, a sktorrent.Account, t titles.Title, 
 		before := out.Items
 		out.Items = text.Filter(before, ok)
 		s := journal.Step{What: what, N: len(out.Items), Of: len(before)}
-		if s.N == 0 {
-			s.Names = journal.Few(resultNames(before))
+		if s.N < s.Of {
+			s.Names = resultNames(text.Filter(before, func(r torrent.Result) bool { return !ok(r) }))
 		}
 		out.Log = append(out.Log, s)
+	}
+	if len(out.Items) > 0 {
+		out.Log = append(out.Log, journal.Step{What: "all", N: len(out.Items), Of: len(out.Items), Names: resultNames(out.Items)})
 	}
 	left("title", related)
 	if !t.Series {
@@ -217,7 +220,7 @@ func onlyFilm(items []torrent.Result, notes []journal.Step, names []string, year
 			return
 		}
 		gone := text.Filter(items, func(r torrent.Result) bool { return !sure[r.Hash] && !ok(r) })
-		notes = append(notes, journal.Step{What: what, N: len(kept), Of: len(items), Names: journal.Few(resultNames(gone))})
+		notes = append(notes, journal.Step{What: what, N: len(kept), Of: len(items), Names: resultNames(gone)})
 		items = kept
 	}
 	// Some films are shown as a short series on SKTorrent, so episodes stay when there is nothing else.

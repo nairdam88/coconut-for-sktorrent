@@ -48,6 +48,9 @@ func (a *app) preview(w http.ResponseWriter, r *http.Request) {
 		shown = append(shown, c)
 	}
 	for _, n := range notes {
+		if n.What == "order" {
+			continue
+		}
 		for _, name := range n.Names {
 			hidden = append(hidden, row{Text: strings.TrimPrefix(name, "Letný film (2024)"), Why: n.What})
 		}
