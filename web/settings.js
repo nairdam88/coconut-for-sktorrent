@@ -13,6 +13,9 @@ const texts = {
     catalogs: { skt_movies_trending: ["Populárne filmy", "Práve teraz ich zdieľa najviac ľudí."], skt_movies_new: ["Nové filmy", "Naposledy pridané."], skt_movies_popular: ["Najsťahovanejšie filmy", "Najviac stiahnutí za celý čas."], skt_series_trending: ["Populárne seriály", "Práve teraz ich zdieľa najviac ľudí."], skt_series_new: ["Nové seriály", "Naposledy pridané."], skt_series_popular: ["Najsťahovanejšie seriály", "Najviac stiahnutí za celý čas."], skt_docs_trending: ["Populárne dokumenty", "Práve teraz ich zdieľa najviac ľudí."], skt_docs: ["Nové dokumenty", "Naposledy pridané."], skt_docs_popular: ["Najsťahovanejšie dokumenty", "Najviac stiahnutí za celý čas."], skt_kids: ["Rozprávky", "Práve teraz ich zdieľa najviac ľudí."], skt_kids_series: ["Detské seriály", "Animované, naposledy pridané."], skt_sport: ["Šport", "Naposledy pridaný."] },
     service: { torbox: ["TorBox", "TorBox torrenty stiahne a prehrá za teba. Je to platená služba."], realdebrid: ["Real-Debrid", "Real-Debrid torrenty stiahne a prehrá za teba. Je to platená služba."], p2p: ["P2P", "Bez platenej služby. Stremio sťahuje priamo od ľudí a tí vidia tvoju IP adresu."] },
     hours: (n) => `Každých ${n} hodín`, home: "Úvod a Discover", discover: "Len Discover",
+    update: { sure: "Neuložené zmeny na tejto stránke sa stratia. Pokračovať?", loading: "Sťahuje sa nová verzia…", restart: "Coconut sa spúšťa znova…", busy: "Aktualizácia už beží.", none: "Novšia verzia už nie je. Obnov stránku.",
+      write: "Coconut nemôže zapisovať do svojho priečinka. Stiahni si novú verziu z GitHubu.", download: "Novú verziu sa nepodarilo stiahnuť. Skús to neskôr.", sum: "Stiahnutý súbor je poškodený, nič sa nezmenilo. Skús to znova.",
+      start: "Nová verzia sa na tomto systéme nespustí. Ostáva tá, ktorú máš.", gone: "Coconut sa neozýva. Spusti ho znova. Ak to nepomôže, predošlá verzia je vedľa neho, súbor s koncovkou .old.", any: "Aktualizácia sa nepodarila, nič sa nezmenilo." },
   },
   en: {
     create: "Create link", save: "Save changes", saved: "Saved", saving: "Saving…", any: "No limit", own: "Own", up: "Up", down: "Down",
@@ -26,6 +29,9 @@ const texts = {
     catalogs: { skt_movies_trending: ["Popular films", "Shared by the most people right now."], skt_movies_new: ["New films", "Added most recently."], skt_movies_popular: ["Most downloaded films", "Most downloads of all time."], skt_series_trending: ["Popular shows", "Shared by the most people right now."], skt_series_new: ["New shows", "Added most recently."], skt_series_popular: ["Most downloaded shows", "Most downloads of all time."], skt_docs_trending: ["Popular documentaries", "Shared by the most people right now."], skt_docs: ["New documentaries", "Added most recently."], skt_docs_popular: ["Most downloaded documentaries", "Most downloads of all time."], skt_kids: ["Fairy tales", "Shared by the most people right now."], skt_kids_series: ["Kids' shows", "Animated, added most recently."], skt_sport: ["Sport", "Added most recently."] },
     service: { torbox: ["TorBox", "TorBox downloads the torrents and plays them for you. It is a paid service."], realdebrid: ["Real-Debrid", "Real-Debrid downloads the torrents and plays them for you. It is a paid service."], p2p: ["P2P", "No paid service. Stremio downloads straight from people and they see your IP address."] },
     hours: (n) => `Every ${n} hours`, home: "Home and Discover", discover: "Only Discover",
+    update: { sure: "Unsaved changes on this page will be lost. Continue?", loading: "Downloading the new version…", restart: "Coconut is starting again…", busy: "An update is already running.", none: "There is no newer version any more. Reload the page.",
+      write: "Coconut cannot write to its own folder. Download the new version from GitHub.", download: "The new version could not be downloaded. Try again later.", sum: "The downloaded file is damaged, nothing was changed. Try again.",
+      start: "The new version does not start on this system. The one you have stays.", gone: "Coconut does not answer. Start it again. If that does not help, the previous version is beside it, the file ending with .old.", any: "The update failed, nothing was changed." },
   },
 };
 let suggested = ["CAM", "3D", "HDR", "Dolby Vision", "HEVC", "Remux", "Atmos", "EN"];
@@ -377,7 +383,27 @@ fetch("/api/update").then((r) => r.json()).then(({ mine, version, current }) => 
   $("isCurrent").hidden = !current;
   $("update").classList.toggle("new", !!version);
   $("update").hidden = !mine;
+  $("updateNow").hidden = !version;
 }).catch(() => {});
+
+$("updateNow").onclick = async () => {
+  if (dirty && !confirm(t().update.sure)) return;
+  const say = (key) => { $("updateStatus").textContent = t().update[key] || t().update.any; };
+  $("updateNow").disabled = true;
+  say("loading");
+  try {
+    const r = await fetch("/api/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const { version, error } = await r.json();
+    if (!r.ok) { $("updateNow").disabled = false; return say(error); }
+    say("restart");
+    for (let i = 0; i < 60; i++) {
+      await new Promise((next) => setTimeout(next, 1000));
+      const now = await fetch("/api/info", { cache: "no-store", signal: AbortSignal.timeout(3000) }).then((x) => x.json()).catch(() => ({}));
+      if (now.version === version) { location.reload(); return; }
+    }
+    say("gone");
+  } catch { $("updateNow").disabled = false; say("any"); }
+};
 
 (async () => {
   info = await (await fetch("/api/info")).json();

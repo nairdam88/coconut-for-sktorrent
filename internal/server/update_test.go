@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -56,4 +58,50 @@ func TestUpdateIsShown(t *testing.T) {
 		b, _ := io.ReadAll(res.Body)
 		testkit.Want(t, strings.TrimSpace(string(b)), "{}")
 	}
+}
+
+func TestUpdateNow(t *testing.T) {
+	old := build.Version
+	defer func() { build.Version = old }()
+	build.Version = "0.1.0"
+	tag, asked := "v0.2.0", []string{}
+	x := startOn(t, &fakenet.World{}, fakenet.Trip(func(r *http.Request) (*http.Response, error) {
+		status, body := 404, "no"
+		if r.URL.String() == latestURL {
+			status, body = 200, `{"tag_name":"`+tag+`"}`
+		} else {
+			asked = append(asked, r.URL.String())
+		}
+		return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+	}))
+	x.app.program = filepath.Join(t.TempDir(), "coconut")
+	os.WriteFile(x.app.program, []byte("before"), 0o755)
+	x.app.restart = func() { t.Error("restarted after a failed update") }
+	press := func(kind, from string) string {
+		r, _ := http.NewRequest("POST", x.url+"/api/update", strings.NewReader("{}"))
+		r.Header.Set("Content-Type", kind)
+		if from != "" {
+			r.Header.Set("X-Forwarded-For", from)
+		}
+		res, err := http.DefaultClient.Do(r)
+		testkit.Want(t, err, nil)
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return fmt.Sprint(res.StatusCode, " ", strings.TrimSpace(string(b)))
+	}
+	testkit.Want(t, press("application/json", "8.8.8.8"), "404 404 page not found") // from the internet
+	testkit.Want(t, press("text/plain", ""), `415 {"error":"type"}`)                // from another website
+	testkit.Want(t, len(asked), 0)
+	x.app.updating.Store(true)
+	testkit.Want(t, press("application/json", ""), `409 {"error":"busy"}`)
+	x.app.updating.Store(false)
+	testkit.Want(t, press("application/json", ""), `502 {"error":"download"}`)
+	testkit.Want(t, asked, "["+releasesURL+"v0.2.0/checksums.txt]")
+	testkit.Want(t, x.app.updating.Load(), false) // it can be tried again
+	build.Version = "0.2.0"
+	testkit.Want(t, press("application/json", ""), `409 {"error":"none"}`)
+	build.Version = "0.1.0"
+	t.Setenv("UPDATE_CHECK", "0")
+	testkit.Want(t, press("application/json", ""), `409 {"error":"none"}`)
+	testkit.Want(t, len(asked), 1)
 }

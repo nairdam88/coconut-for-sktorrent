@@ -12,6 +12,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -27,11 +28,12 @@ import (
 var homeDomain = "local-ip.medicmobile.org"
 
 type homeTLS struct {
-	web  *fetch.Client
-	file string
-	port string
-	cert atomic.Pointer[tls.Certificate]
-	up   atomic.Bool
+	web     *fetch.Client
+	file    string
+	port    string
+	cert    atomic.Pointer[tls.Certificate]
+	up      atomic.Bool
+	closing sync.WaitGroup
 }
 
 type pemPair struct{ Cert, Key string }
@@ -95,7 +97,7 @@ func (h *homeTLS) serve(ctx context.Context, handler http.Handler) {
 			}
 			return nil, errors.New("no certificate yet")
 		}}}
-	go func() { <-ctx.Done(); server.Close() }()
+	h.closing.Go(func() { <-ctx.Done(); server.Close() })
 	started := false
 	for {
 		err := h.refresh(ctx)

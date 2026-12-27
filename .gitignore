@@ -1,4 +1,6 @@
 /coconut
+/coconut.old
+/coconut-new-*
 /dist/
 *.log
 logo/original.tiff

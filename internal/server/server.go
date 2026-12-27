@@ -59,6 +59,7 @@ func (a *app) handler() http.Handler {
 	mux.HandleFunc("GET /live/{id}/video.mkv", func(w http.ResponseWriter, r *http.Request) { a.live.Serve(w, r) })
 	mux.HandleFunc("GET /api/info", a.info)
 	mux.HandleFunc("GET /api/update", a.updateRoute)
+	mux.HandleFunc("POST /api/update", a.updateNow)
 	mux.HandleFunc("GET /api/settings/{token}", a.getSettings)
 	mux.HandleFunc("POST /api/settings", a.saveSettings)
 	mux.HandleFunc("POST /api/preview", a.preview)

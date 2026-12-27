@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"coconut/internal/catalog"
@@ -34,6 +35,9 @@ type app struct {
 	clicks     *fetch.Cache[string]
 	ahead      *fetch.Cache[bool] // episodes already prepared
 	update     *fetch.Cache[string]
+	updating   atomic.Bool
+	program    string // the file an update replaces
+	restart    func() // starts it again
 	tls        *homeTLS
 	live       *live.Videos
 	shelf      *catalog.Shelf

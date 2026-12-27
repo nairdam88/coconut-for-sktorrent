@@ -22,6 +22,8 @@ h1 img { display: block; width: min(420px, 78vw); height: auto; image-rendering:
 #update { gap: 5px; }
 #update.new { background: #7fd8c8; font-weight: 700; }
 #update.new:hover { background: var(--ink); }
+#updateStatus { max-width: 420px; }
+#updateStatus:not(:empty) { margin-top: 12px; font-weight: 700; }
 .langs button[aria-pressed=true] { background: #2b1f00; color: #ffd45e; border-color: #2b1f00; }
 
 main { max-width: 1200px; margin: 32px auto; padding: 0 24px; }

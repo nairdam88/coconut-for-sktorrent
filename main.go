@@ -10,6 +10,8 @@ package main
 
 import (
 	"embed"
+	"fmt"
+	"os"
 
 	"coconut/internal/build"
 	"coconut/internal/server"
@@ -23,6 +25,10 @@ var version = "0.1.1" // a release sets it to its tag
 var carried embed.FS
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "version" { // an update tries the new program so, keep it
+		fmt.Println(version)
+		return
+	}
 	build.Version, build.Source = version, carried
 	server.Run()
 }

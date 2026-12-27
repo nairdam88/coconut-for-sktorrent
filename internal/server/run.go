@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -11,6 +12,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -18,6 +21,7 @@ import (
 	"coconut/internal/fetch"
 	"coconut/internal/journal"
 	"coconut/internal/live"
+	"coconut/internal/selfupdate"
 	"coconut/internal/settings"
 	"coconut/internal/sktorrent"
 	"coconut/internal/titles"
@@ -30,8 +34,19 @@ func env(name, fallback string) string {
 	return fallback
 }
 
-// Run starts the server and ends with the program.
+// Run starts the server and ends with the program. After an update the new program takes over.
 func Run() {
+	exe := selfupdate.Program()
+	if serve(exe) {
+		log.Printf("starting the new version")
+		if err := selfupdate.Restart(exe); err != nil {
+			log.Fatalf("the new version did not start: %v, start %s again", err, exe)
+		}
+	}
+}
+
+// serve returns true when the program was replaced and has to start again.
+func serve(exe string) bool {
 	log.SetFlags(log.Ltime)
 	dir := os.Getenv("DATA_DIR")
 	if dir == "" {
@@ -61,6 +76,8 @@ func Run() {
 	transport.MaxIdleConnsPerHost = 8
 	a := newApp(st, transport)
 	a.id = rand.Text()
+	var again atomic.Bool
+	a.program, a.restart = exe, func() { again.Store(true); stop() }
 	a.titles.Wiki = titles.NewWiki(a.titles.Web, filepath.Join(dir, "names.json"))
 	a.live = live.New()
 	a.journal = journal.New(filepath.Join(dir, "debug.json"))
@@ -75,10 +92,21 @@ func Run() {
 		a.tls = &homeTLS{web: fetch.New(transport), file: filepath.Join(dir, "certificate.json"), port: port}
 		go a.tls.serve(ctx, handler)
 	}
-	server := &http.Server{Addr: ":" + port, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
-	go func() { <-ctx.Done(); server.Close() }()
-	log.Printf("Coconut %s: http://localhost:%s/configure, settings are saved in %s", build.Version, port, dir)
-	if err := server.ListenAndServe(); err != http.ErrServerClosed {
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+	var closing sync.WaitGroup // the new program needs the ports
+	closing.Go(func() { <-ctx.Done(); server.Close() })
+	l, err := net.Listen("tcp", ":"+port)
+	if err != nil {
 		log.Fatal(err)
 	}
+	log.Printf("Coconut %s listens on 0.0.0.0:%s (all interfaces), settings are saved in %s", build.Version, port, dir)
+	log.Printf("settings on this computer: http://localhost:%s/configure", port)
+	if err := server.Serve(l); err != http.ErrServerClosed {
+		log.Fatal(err)
+	}
+	closing.Wait()
+	if a.tls != nil {
+		a.tls.closing.Wait()
+	}
+	return again.Load()
 }

@@ -33,6 +33,8 @@ Rozbaľ ho, spusti `coconut` a otvor http://localhost:7100/configure. Stránka �
 
 Počítač musí byť zapnutý, kým pozeráš.
 
+**Aktualizácia:** keď vyjde nová verzia, hore na stránke s nastaveniami pribudne tlačidlo „Aktualizovať“. Coconut si ju stiahne, overí a spustí sa znova, nastavenia ostanú. Predošlá verzia ostane vedľa ako `coconut.old`. Verziu 0.1.1 a staršie treba ešte raz vymeniť ručne.
+
 Súbory nie sú podpísané, takže systém sa môže prvýkrát sťažovať:
 
 - Windows: Ďalšie informácie, potom Napriek tomu spustiť.
@@ -54,7 +56,7 @@ Nastavujú sa ako premenné prostredia.
 | `LAN_IP` | nájde si ju sám | adresa v sieti, hodí sa v Dockeri |
 | `SEARCH_LIMIT` | 4, s prihlásením 9 | hľadania na SKTorrente za minútu, 0 je bez limitu. Pri priveľa hľadaniach ťa SKTorrent zablokuje |
 | `LIVE_VIDEO` | zapnuté | 0 vypne priebeh naživo |
-| `UPDATE_CHECK` | zapnuté | 0 vypne zisťovanie novej verzie na GitHube |
+| `UPDATE_CHECK` | zapnuté | 0 vypne zisťovanie novej verzie na GitHube aj tlačidlo „Aktualizovať“ |
 | `LOCAL_IP_DOMAIN` | local-ip.medicmobile.org | služba, ktorá dáva domácim adresám https |
 
 </details>
@@ -102,7 +104,7 @@ Stačia prvé 4 kroky, všetko pod nimi je voliteľné.
 
 Coconut is an addon for Stremio and Nuvio that finds Czech and Slovak films and shows on SKTorrent. It plays them through TorBox, Real-Debrid or P2P.
 
-Download the file for your system from [Releases](../../releases/latest), run it and open http://localhost:7100/configure. The settings page starts in Slovak, press English at the top.
+Download the file for your system from [Releases](../../releases/latest), run it and open http://localhost:7100/configure. The settings page starts in Slovak, press English at the top. When a new version comes out, "Update now" at the top of that page installs it (not in 0.1.1 and older, replace those by hand once).
 
 Can't find a torrent? Turn on "Results in Stremio search" and search for `skt-` and the torrent ID.
 
