@@ -56,7 +56,7 @@ select { appearance: none; padding-right: 44px; background: linear-gradient(45de
 input[type=checkbox] { appearance: none; display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: 0; border: 2px solid var(--ink); background: none; cursor: pointer; }
 input[type=checkbox]:checked { background: var(--c); }
 input[type=checkbox]:checked::before { content: ""; width: 20px; height: 10px; margin-top: -6px; border: solid var(--on); border-width: 0 0 4px 4px; transform: rotate(-45deg); }
-button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 3px 16px 0; border: 2px solid currentColor; border-radius: 0; background: none; text-decoration: none; cursor: pointer; }
+button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 5px 16px 0; border: 2px solid currentColor; border-radius: 0; background: none; text-decoration: none; cursor: pointer; }
 button:hover:not(:disabled), .button:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .saved { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; overflow-wrap: anywhere; }
 

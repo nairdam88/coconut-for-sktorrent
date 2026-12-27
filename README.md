@@ -101,6 +101,12 @@ Stačia prvé 4 kroky, všetko pod nimi je voliteľné.
 
 ![Celá stránka s nastaveniami](docs/nastavenia.png)
 
+## Počas čakania
+
+Keď torrent ešte nie je v TorBoxe, vo videu vidíš, koľko je už stiahnuté a ako dlho to ešte potrvá.
+
+<img src="docs/cakanie.png" width="600" alt="Pes s kokosom pri televízore, vedľa neho 0,6 %, zostávajúci čas a rýchlosť sťahovania">
+
 ## English
 
 Coconut is an addon for Stremio and Nuvio that finds Czech and Slovak films and shows on SKTorrent. It plays them through TorBox, Real-Debrid or P2P.
