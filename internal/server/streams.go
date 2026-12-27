@@ -1,0 +1,313 @@
+package server
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"net/url"
+	"sort"
+	"strings"
+	"time"
+
+	"coconut/internal/catalog"
+	"coconut/internal/debrid"
+	"coconut/internal/fetch"
+	"coconut/internal/journal"
+	"coconut/internal/live"
+	"coconut/internal/search"
+	"coconut/internal/settings"
+	"coconut/internal/sktorrent"
+	"coconut/internal/text"
+	"coconut/internal/titles"
+	"coconut/internal/torrent"
+)
+
+type app struct {
+	web        *fetch.Client
+	port       string // http, told to the settings page
+	store      *settings.Store
+	titles     *titles.Finder
+	finder     *search.Finder
+	skt        *sktorrent.Client
+	torbox     *debrid.TorBox
+	realdebrid *debrid.RealDebrid
+	clicks     *fetch.Cache[string]
+	ahead      *fetch.Cache[bool] // episodes already prepared
+	update     *fetch.Cache[string]
+	tls        *homeTLS
+	live       *live.Videos
+	shelf      *catalog.Shelf
+	discover   *catalog.Discover
+	seen       *seen
+	journal    *journal.Journal
+	id         string // lets the page check that an address leads to this very server
+}
+
+type Stream struct {
+	Name          string         `json:"name"`
+	Title         string         `json:"title"`
+	URL           string         `json:"url,omitempty"`
+	InfoHash      string         `json:"infoHash,omitempty"`
+	FileIdx       *int           `json:"fileIdx,omitempty"`
+	Sources       []string       `json:"sources,omitempty"`
+	ExternalURL   string         `json:"externalUrl,omitempty"`
+	BehaviorHints map[string]any `json:"behaviorHints,omitempty"`
+}
+
+type offer struct {
+	torrent.Result
+	size    int64
+	guess   bool
+	quality int
+	ready   bool
+	refused bool // Real-Debrid will most likely not take it
+}
+
+// offers finds the torrents and applies the user's settings.
+func (a *app) offers(ctx context.Context, set settings.Settings, r titles.Request) ([]offer, titles.Title, []journal.Step, error) {
+	title, err := a.titles.Of(ctx, r)
+	if err != nil {
+		return nil, title, nil, err
+	}
+	if r.Only != nil { // someone who opens one match wants that match, the filters would only hide it
+		o := offer{Result: *r.Only, size: r.Only.Size, quality: torrent.Quality(r.Only.Name)}
+		ready, err := a.ready(ctx, set, []string{o.Hash})
+		o.ready = ready[o.Hash]
+		return []offer{o}, title, []journal.Step{{What: "names", Text: o.Name, Error: journal.ErrorCode(err)}}, nil
+	}
+	got := a.finder.Find(ctx, set.Account, title, r.Season, r.Episode)
+	notes := []journal.Step{{What: "names", Text: strings.Join(title.Names, " / ")}}
+	notes = append(notes, title.Trouble...)
+	notes = append(notes, got.Log...)
+	if publicURL == "" {
+		a.seen.add(got.Items)
+	}
+	if len(got.Items) == 0 {
+		return nil, title, notes, got.Err
+	}
+	hashes := make([]string, len(got.Items))
+	for i, x := range got.Items {
+		hashes[i] = x.Hash
+	}
+	ready, err := a.ready(ctx, set, hashes)
+	if err != nil {
+		notes = append(notes, journal.Step{What: set.Service, Error: journal.ErrorCode(err)})
+	}
+	list := make([]offer, len(got.Items))
+	for i, x := range got.Items {
+		o := offer{Result: x, quality: torrent.Quality(x.Name), ready: ready[x.Hash], refused: set.Service == "realdebrid" && !ready[x.Hash] && debrid.OftenRefused.MatchString(x.Name)}
+		o.size, o.guess = torrent.EpisodeSize(x, r.Series, title.Counts)
+		list[i] = o
+	}
+	if set.Service == "p2p" { // nothing is ever ready there
+		set.ReadyOnly = false
+	}
+	list, why := choose(list, set.Options)
+	return list, title, append(notes, why...), nil
+}
+
+func (a *app) ready(ctx context.Context, set settings.Settings, hashes []string) (map[string]bool, error) {
+	s, key := a.service(set)
+	if s == nil {
+		return nil, nil
+	}
+	return s.Cached(ctx, key, hashes)
+}
+
+func resName(q int) string {
+	return map[int]string{torrent.UHD4K: "2160p", torrent.HD1080: "1080p", torrent.HD720: "720p"}[q]
+}
+
+// choose filters and sorts. The steps tell how many torrents each setting left.
+func choose(list []offer, set settings.Options) ([]offer, []journal.Step) {
+	var notes []journal.Step
+	keep := func(label string, on bool, ok func(offer) bool) {
+		if !on {
+			return
+		}
+		before := list
+		if list = text.Filter(before, ok); len(list) < len(before) {
+			gone := []string{}
+			for _, o := range before {
+				if !ok(o) {
+					gone = append(gone, o.Name)
+				}
+			}
+			notes = append(notes, journal.Step{What: label, N: len(list), Of: len(before), Names: journal.Few(gone)})
+		}
+	}
+	keep("words", len(set.Exclude) > 0, func(o offer) bool {
+		return len(text.Filter(set.Exclude, func(w string) bool { return torrent.Blocked(w, o.Name, o.Category) })) == 0
+	})
+	keep("adult", set.HideAdult, func(o offer) bool { return !torrent.Adult(o.Result) })
+	keep("lang", set.LangOnly, func(o offer) bool { return torrent.LanguageFits(set.Lang, torrent.Languages(o.Name)) })
+	keep("res", len(set.Res) < len(settings.AllRes), func(o offer) bool {
+		if r := resName(o.quality); r != "" {
+			return text.Contains(set.Res, r)
+		}
+		return text.Contains(set.Res, "sd") // old rips rarely say their resolution
+	})
+	keep("size", set.MaxSize > 0, func(o offer) bool { return o.size > 0 && float64(o.size) <= set.MaxSize*(1<<30) })
+	keep("seeds", set.MinSeeds > 0, func(o offer) bool { return o.ready || o.Seeds >= set.MinSeeds })
+	keep("ready", set.ReadyOnly, func(o offer) bool { return o.ready })
+
+	score := map[string]func(offer) float64{
+		"ready": func(o offer) float64 {
+			if o.ready {
+				return 1
+			}
+			return 0
+		},
+		"quality": func(o offer) float64 { return float64(o.quality) },
+		"lang":    func(o offer) float64 { return torrent.LanguageScore(set.Lang, torrent.Languages(o.Name)) },
+		"seeds":   func(o offer) float64 { return float64(o.Seeds) },
+		"size":    func(o offer) float64 { return float64(o.size) },
+	}
+	sort.SliceStable(list, func(i, j int) bool {
+		if list[i].refused != list[j].refused {
+			return list[j].refused
+		}
+		for _, by := range set.Sort {
+			if a, b := score[by](list[i]), score[by](list[j]); a != b {
+				return a > b
+			}
+		}
+		return false
+	})
+	all := list
+	if set.MaxPerRes > 0 {
+		used := map[int]int{}
+		list = text.Filter(list, func(o offer) bool { used[o.quality]++; return used[o.quality] <= set.MaxPerRes })
+	}
+	if set.MaxResults > 0 && len(list) > set.MaxResults {
+		list = list[:set.MaxResults]
+	}
+	if len(list) < len(all) {
+		gone := []string{}
+		for _, o := range all {
+			if len(text.Filter(list, func(x offer) bool { return x.Hash == o.Hash && x.Name == o.Name })) == 0 {
+				gone = append(gone, o.Name)
+			}
+		}
+		notes = append(notes, journal.Step{What: "most", N: len(list), Of: len(all), Names: journal.Few(gone)})
+	}
+	return list, notes
+}
+
+var shownMarks = []struct{ key, text string }{
+	{"dv", "Dolby Vision"}, {"hdr10p", "HDR10+"}, {"hdr10", "HDR"}, {"av1", "AV1"}, {"hevc", "HEVC"},
+	{"remux", "Remux"}, {"bluray", "BluRay"}, {"webdl", "WEB-DL"}, {"cam", "CAM"}, {"3d", "3D"},
+	{"atmos", "Atmos"}, {"ch71", "7.1"}, {"ch51", "5.1"},
+}
+
+func (o offer) stream(base, token string, set settings.Options, r titles.Request, t titles.Title) Stream {
+	name, about := o.written(set, r, t)
+	group := "coconut-" + strings.ReplaceAll(strings.ToLower(strings.Join(o.qualities(), "-")), " ", "")
+	return Stream{
+		Name:          name,
+		Title:         about,
+		URL:           base + "/u/" + token + "/play/" + playPath(r, o.Hash) + "?" + url.Values{"id": {r.ID}, "n": {o.Name}}.Encode(),
+		BehaviorHints: map[string]any{"bingeGroup": group, "notWebReady": true},
+	}
+}
+
+func playPath(r titles.Request, hash string) string {
+	return fmt.Sprintf("%s/%s/%d/%d", titles.Kind(r.Series), hash, r.Season, r.Episode)
+}
+
+func note(set settings.Options, base, token, sk, en string) []Stream {
+	if set.Page == "en" {
+		sk = en
+	}
+	return []Stream{{Name: "Coconut", Title: sk, ExternalURL: base + "/u/" + token + "/configure"}}
+}
+
+func (a *app) streams(ctx context.Context, base, token string, set settings.Settings, r titles.Request) []Stream {
+	service, key := a.service(set)
+	if service != nil && key == "" {
+		return note(set.Options, base, token, "Chýba kľúč služby "+service.Name()+".\nDoplň ho v nastaveniach.", "The "+service.Name()+" key is missing.\nAdd it in the settings.")
+	}
+	start := time.Now()
+	list, title, notes, err := a.offers(ctx, set, r)
+	out := make([]Stream, len(list))
+	if service == nil {
+		var more []journal.Step
+		out, more = a.p2pStreams(ctx, set, r, title, list)
+		notes = append(notes, more...)
+	} else {
+		for i, o := range list {
+			out[i] = o.stream(base, token, set.Options, r, title)
+		}
+	}
+	seconds := time.Since(start).Seconds()
+	entry := journal.Entry{Kind: "search", Title: r.Label(title), Shown: len(out), Seconds: seconds, Steps: notes}
+	if len(out) == 0 {
+		entry.Why = journal.Why(notes, title.Names, err)
+	}
+	a.journal.Add(entry)
+	log.Printf("%.20s S%dE%d: %d shown in %.1fs [%s] %v", r.ID, r.Season, r.Episode, len(out), seconds, journal.JoinSteps(notes), orEmpty(err))
+	if len(list) == 0 {
+		if err != nil && len(title.Names) > 0 {
+			return note(set.Options, base, token, "SKTorrent teraz neodpovedá alebo má veľa hľadaní.\nSkús to znova o minútu.", "SKTorrent is not answering or has too many searches.\nTry again in a minute.")
+		}
+		if len(title.Trouble) > 0 && entry.Why == "names" {
+			return note(set.Options, base, token, "Služba s českými a slovenskými názvami teraz neodpovedá.\nSkús to znova o minútu.", "The service with Czech and Slovak names is not answering.\nTry again in a minute.")
+		}
+		return []Stream{}
+	}
+	if len(out) == 0 && !set.Account.OK() {
+		return note(set.Options, base, token, "Našli sa len balíky epizód.\nPri P2P sa pre ne prihlás na SKTorrent.", "Only packs of episodes were found.\nWith P2P they need an SKTorrent login.")
+	}
+	return out
+}
+
+func orEmpty(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}
+
+func newClick(set settings.Settings, r titles.Request, hash, name string) debrid.Click {
+	key := set.TorBox
+	if set.Service == "realdebrid" {
+		key = set.RealDebrid
+	}
+	return debrid.Click{Hash: hash, Name: name, Series: r.Series, Season: r.Season, Episode: r.Episode, Account: set.Account, Key: key, Private: !set.Anonymous}
+}
+
+// prepareNext adds the next episode to the service while this one plays, so it is ready in time.
+func (a *app) prepareNext(ctx context.Context, token string, set settings.Settings, r titles.Request) {
+	service, _ := a.service(set)
+	if service == nil || !set.NextEpisode || !r.Series || r.ID == "" || r.Only != nil {
+		return
+	}
+	title, err := a.titles.Of(ctx, r)
+	if err != nil {
+		return
+	}
+	s, e, ok := title.Next(r.Season, r.Episode)
+	if !ok {
+		return
+	}
+	next := titles.Request{ID: r.ID, Series: true, Season: s, Episode: e, Names: r.Names, Year: r.Year, Keys: r.Keys}
+	a.ahead.Get(ctx, fmt.Sprint(token, next), time.Minute, func(ctx context.Context) (bool, time.Duration, error) {
+		set.ReadyOnly = false
+		list, _, _, err := a.offers(ctx, set, next)
+		if err != nil || len(list) == 0 || len(text.Filter(list, func(o offer) bool { return o.ready })) > 0 {
+			return false, time.Hour, err
+		}
+		alive := text.Filter(list, func(o offer) bool { return o.Seeds > 0 && !o.refused })
+		if len(alive) == 0 {
+			return false, time.Hour, nil
+		}
+		c := newClick(set, next, alive[0].Hash, alive[0].Name)
+		added, err := service.Prepare(ctx, c)
+		if err == nil && !added {
+			return false, time.Hour, nil
+		}
+		a.journal.Add(journal.Entry{Kind: "next", Title: next.Label(title), Error: journal.ErrorCode(err), Steps: []journal.Step{{What: "names", Text: alive[0].Name}}})
+		log.Printf("next episode %s S%dE%d: %s %s", r.ID, s, e, alive[0].Name, orEmpty(err))
+		return true, 12 * time.Hour, err
+	})
+}

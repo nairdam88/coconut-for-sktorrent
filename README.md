@@ -69,6 +69,8 @@ Treba Go 1.25 alebo novšie.
 
 `./build.sh` ho zostaví pre všetky systémy do priečinka `dist/`. Testy: `go test ./...`
 
+Kód je v priečinku `internal`, každá časť má svoj priečinok, a stránky sú v priečinku `web`.
+
 ## Dobré vedieť
 
 - P2P funguje dobre len pri torrentoch, ktoré majú dosť seederov.
