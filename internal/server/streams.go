@@ -318,43 +318,12 @@ func (a *app) streams(ctx context.Context, base, token string, set settings.Sett
 		if len(title.Trouble) > 0 && entry.Why == "names" {
 			return note(set.Options, base, token, "Služba s českými a slovenskými názvami teraz neodpovedá.\nSkús to znova o minútu.", "The service with Czech and Slovak names is not answering.\nTry again in a minute.")
 		}
-		if entry.Why == "settings" {
-			if sk, en := hiddenBy(notes, "sk"), hiddenBy(notes, "en"); sk != "" {
-				return note(set.Options, base, token, "Všetko, čo sa našlo, skryli tvoje nastavenia:\n"+sk, "Your settings hid everything that was found:\n"+en)
-			}
-		}
 		return []Stream{}
 	}
 	if len(out) == 0 && !set.Account.OK() {
 		return note(set.Options, base, token, "Našli sa len balíky.\nPri P2P sa pre ne prihlás na SKTorrent.", "Only packs were found.\nWith P2P they need an SKTorrent login.")
 	}
 	return out
-}
-
-// settingNames are the names from the settings page. Hidden 18+ torrents are not here: they are not mentioned at all.
-var settingNames = map[string][2]string{
-	"words": {"Zakázané slová", "Blocked words"}, "lang": {"Len tieto jazyky", "Only these languages"}, "res": {"Rozlíšenie", "Resolution"},
-	"size": {"Najväčšia veľkosť", "Largest size"}, "seeds": {"Najmenej seederov", "Fewest seeders"}, "ready": {"Len pripravené (cached)", "Only ready (cached)"},
-}
-
-// hiddenBy tells which settings hid the torrents, and how many each.
-func hiddenBy(steps []journal.Step, page string) string {
-	lines := []string{}
-	for _, s := range steps {
-		name, ok := settingNames[s.What]
-		if !ok || s.N == s.Of {
-			continue
-		}
-		line := name[0]
-		if page == "en" {
-			line = name[1]
-		}
-		if s.What == "size" || s.What == "seeds" {
-			line += " " + s.Text
-		}
-		lines = append(lines, fmt.Sprintf("%s: %d", line, s.Of-s.N))
-	}
-	return strings.Join(lines, "\n")
 }
 
 func orEmpty(err error) string {

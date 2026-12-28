@@ -244,10 +244,8 @@ func TestTwoFilmsAndHiddenBySettings(t *testing.T) {
 	testkit.Want(t, len(list), 2)
 	testkit.Want(t, strings.Contains(fmt.Sprint(each(list, "url")), "&f="), false)
 
-	_, list = open(func(s *settings.Settings) { s.MinSeeds = 10 })
-	testkit.Want(t, each(list, "title"), "[Všetko, čo sa našlo, skryli tvoje nastavenia:\nNajmenej seederov 10: 1]")
-	_, list = open(func(s *settings.Settings) { s.MinSeeds, s.Page, s.Res = 10, "en", []string{"720p"} })
-	testkit.Want(t, each(list, "title"), "[Your settings hid everything that was found:\nResolution: 1]")
+	x, list = open(func(s *settings.Settings) { s.MinSeeds = 10 })
+	testkit.Want(t, []any{len(list), x.journal()[0].Why}, "[0 settings]") // an empty list, only Debug tells why
 
 	// The largest size is for one film. The fake torrents have 2 GB.
 	for name, n := range map[string]int{"Farma 1-3": 1, "Farma 1-2": 0} {
