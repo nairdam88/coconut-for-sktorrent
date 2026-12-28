@@ -4,3 +4,19 @@
 /dist/
 *.log
 logo/original.tiff
+CLAUDE.md
+CLAUDE.local.md
+CHANGES.md
+
+# Claude Code: local settings and exported conversations
+.claude/
+/*.txt
+/*.jsonl
+
+# settings exported from Coconut, may hold keys and logins
+coconut-for-sktorrent_*.json
+
+# keys and local environment
+.env*
+*.pem
+*.key
