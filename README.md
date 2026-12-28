@@ -2,7 +2,7 @@
 
 Nový addon pre Stremio a Nuvio, ktorý hľadá filmy a seriály na SKTorrente. [English below](#english)
 
-Vychádza z addonu [Cz-SkTorrent-Stremio-Addon](https://github.com/Judzim/Cz-SkTorrent-Stremio-Addon), ale je celý prepísaný do Go a pribudlo veľa nových funkcií. Tu sú tie najdôležitejšie:
+Vychádza z addonu [Cz-SkTorrent-Stremio-Addon](https://github.com/ZASAonSK/Cz-SkTorrent-Stremio-Addon) od ZASAonSK, konkrétne z [verzie od Judzima](https://github.com/Judzim/Cz-SkTorrent-Stremio-Addon), ale je celý prepísaný do Go a pribudlo veľa nových funkcií. Tu sú tie najdôležitejšie:
 
 - **TorBox, Real-Debrid alebo P2P.** Na P2P netreba žiadnu platenú službu.
 - **Výsledky už od tretieho písmena.** V hľadaní Stremia a Nuvia vidíš filmy a seriály zo SKTorrentu, už kým píšeš. Píš pokojne aj pomaly ovládačom na TV, limit hľadaní ti to neminie. Zapni „Výsledky v hľadaní Stremia“.
@@ -111,6 +111,8 @@ Keď torrent ešte nie je v TorBoxe, vo videu vidíš, koľko je už stiahnuté 
 ## English
 
 Coconut is an addon for Stremio and Nuvio that finds Czech and Slovak films and shows on SKTorrent. It plays them through TorBox, Real-Debrid or P2P.
+
+It is based on [Cz-SkTorrent-Stremio-Addon](https://github.com/ZASAonSK/Cz-SkTorrent-Stremio-Addon) by ZASAonSK, through [Judzim's version](https://github.com/Judzim/Cz-SkTorrent-Stremio-Addon), and rewritten in Go.
 
 Download the file for your system from [Releases](../../releases/latest), run it and open http://localhost:7100/configure. The settings page starts in Slovak, press English at the top. When a new version comes out, "Update now" at the top of that page installs it (not in 0.1.1 and older, replace those by hand once).
 
