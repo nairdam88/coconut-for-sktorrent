@@ -288,7 +288,7 @@ func note(set settings.Options, base, token, sk, en string) []Stream {
 	return []Stream{{Name: "Coconut", Title: sk, ExternalURL: base + "/u/" + token + "/configure"}}
 }
 
-func (a *app) streams(ctx context.Context, base, token string, set settings.Settings, r titles.Request, link func(id string) string) []Stream {
+func (a *app) streams(ctx context.Context, base, token string, set settings.Settings, r titles.Request) []Stream {
 	service, key := a.service(set)
 	if service != nil && key == "" {
 		return note(set.Options, base, token, "Chýba kľúč služby "+service.Name()+".\nDoplň ho v nastaveniach.", "The "+service.Name()+" key is missing.\nAdd it in the settings.")
@@ -323,9 +323,6 @@ func (a *app) streams(ctx context.Context, base, token string, set settings.Sett
 	}
 	if len(out) == 0 && !set.Account.OK() {
 		return note(set.Options, base, token, "Našli sa len balíky.\nPri P2P sa pre ne prihlás na SKTorrent.", "Only packs were found.\nWith P2P they need an SKTorrent login.")
-	}
-	if n := overLimit(notes); set.MoreRow && n > 0 && len(out) > 0 {
-		out = append(out, moreRow(set.Options, r, title, n, link))
 	}
 	return out
 }

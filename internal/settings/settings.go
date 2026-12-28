@@ -40,7 +40,6 @@ type Options struct {
 	MinSeeds       int      `json:"minSeeds"`
 	MaxPerRes      int      `json:"maxPerRes"`
 	MaxResults     int      `json:"maxResults"`
-	MoreRow        bool     `json:"moreRow"`        // a last row that opens a page with what the two limits above hid
 	Catalogs       []string `json:"catalogs"`       // in the chosen order
 	CatalogsHidden []string `json:"catalogsHidden"` // only in Discover, not on the home page
 	CatalogHours   int      `json:"catalogHours"`   // how old a list may be: 6, 12 or 24

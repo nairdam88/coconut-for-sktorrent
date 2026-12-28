@@ -4,7 +4,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"regexp"
-	"strings"
 
 	"coconut/internal/text"
 	"coconut/internal/torrent"
@@ -14,7 +13,6 @@ import (
 // which hold everything needed, so they work after a restart too:
 //   cot:<hash>.<data>       one torrent
 //   con:<data>[:s:e]        a film or show known only by its name
-//   con:more.<data>         the page with all results of a film or an episode
 
 var (
 	torrentIDRe = regexp.MustCompile(`^(cot:([a-f0-9]{40})\.([\w-]+))(?::(\d{1,3}):(\d{1,4}))?$`)
@@ -33,21 +31,6 @@ func unpack(s string, v ...any) bool {
 
 func TorrentID(r torrent.Result) string {
 	return "cot:" + r.Hash + "." + pack(r.Name, r.Category, r.Size)
-}
-
-const moreID = "con:more." // it begins like the others, so players that know the addon need no new manifest
-
-// MoreID is the page with all results of what the first id says; name is only shown.
-func MoreID(id, name string) string { return moreID + pack(id, name) }
-
-// ParseMoreID gives back both.
-func ParseMoreID(s string) (id, name string, ok bool) {
-	data, ok := strings.CutPrefix(s, moreID)
-	if !ok || len(s) > 3000 || !unpack(data, &id, &name) {
-		return "", "", false
-	}
-	_, ok = ParseID(id)
-	return id, name, ok
 }
 
 func NameID(names []string, year int) string { return "con:" + pack(names, year) }
