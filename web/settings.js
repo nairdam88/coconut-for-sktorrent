@@ -14,6 +14,7 @@ const texts = {
     service: { torbox: ["TorBox", "TorBox torrenty stiahne a prehrá za teba. Je to platená služba. Odporúčame ho, lebo spoľahlivo ukáže, čo je už pripravené (cached) a prehrá sa hneď.", "odporúčané"], realdebrid: ["Real-Debrid", "Real-Debrid torrenty stiahne a prehrá za teba. Je to platená služba."], p2p: ["P2P", "Bez platenej služby. Stremio sťahuje priamo od ľudí a tí vidia tvoju IP adresu."] },
     hours: (n) => `Každých ${n} hodín`, home: "Úvod a Discover", discover: "Len Discover",
     imported: "Nastavenia zo súboru sú na stránke. Skontroluj ich a ulož.", notOurs: "Toto nie je súbor s nastaveniami Coconutu.", importFailed: "Súbor sa nepodarilo načítať, nič sa nezmenilo.", keysFailed: "Kľúče sa nepodarilo získať, súbor sa neuložil.", keysNone: "Žiadne kľúče ani prihlásenie ešte nie sú uložené, súbor je bez nich.",
+    beta: { found: (v) => `Je tu verzia ${v}. Nainštaluješ ju hore na stránke.`, none: "Novšia beta teraz nie je.", failed: "Nepodarilo sa to zmeniť." },
     update: { sure: "Neuložené zmeny na tejto stránke sa stratia. Pokračovať?", loading: "Sťahuje sa nová verzia…", restart: "Coconut sa spúšťa znova…", busy: "Aktualizácia už beží.", none: "Novšia verzia už nie je. Obnov stránku.",
       write: "Coconut nemôže zapisovať do svojho priečinka. Stiahni si novú verziu z GitHubu.", download: "Novú verziu sa nepodarilo stiahnuť. Skús to neskôr.", sum: "Stiahnutý súbor je poškodený, nič sa nezmenilo. Skús to znova.",
       start: "Nová verzia sa na tomto systéme nespustí. Ostáva tá, ktorú máš.", gone: "Coconut sa neozýva. Spusti ho znova. Ak to nepomôže, predošlá verzia je vedľa neho, súbor s koncovkou .old.", any: "Aktualizácia sa nepodarila, nič sa nezmenilo." },
@@ -31,6 +32,7 @@ const texts = {
     service: { torbox: ["TorBox", "TorBox downloads the torrents and plays them for you. It is a paid service. Recommended, because it reliably shows what is ready (cached) and plays at once.", "recommended"], realdebrid: ["Real-Debrid", "Real-Debrid downloads the torrents and plays them for you. It is a paid service."], p2p: ["P2P", "No paid service. Stremio downloads straight from people and they see your IP address."] },
     hours: (n) => `Every ${n} hours`, home: "Home and Discover", discover: "Only Discover",
     imported: "The settings from the file are on the page. Check them and save.", notOurs: "This is not a file with Coconut settings.", importFailed: "The file could not be read, nothing was changed.", keysFailed: "The keys could not be read, the file was not saved.", keysNone: "No keys or login are saved yet, the file is without them.",
+    beta: { found: (v) => `Version ${v} is here. Install it at the top of the page.`, none: "There is no newer beta now.", failed: "It could not be changed." },
     update: { sure: "Unsaved changes on this page will be lost. Continue?", loading: "Downloading the new version…", restart: "Coconut is starting again…", busy: "An update is already running.", none: "There is no newer version any more. Reload the page.",
       write: "Coconut cannot write to its own folder. Download the new version from GitHub.", download: "The new version could not be downloaded. Try again later.", sum: "The downloaded file is damaged, nothing was changed. Try again.",
       start: "The new version does not start on this system. The one you have stays.", gone: "Coconut does not answer. Start it again. If that does not help, the previous version is beside it, the file ending with .old.", any: "The update failed, nothing was changed." },
@@ -436,14 +438,34 @@ $("importFile").onchange = async () => {
 function take(got) { token = got.token; options = got.options; keys = got; account = got.account; }
 
 // The version beside the GitHub icon: a newer one, or that this one is up to date.
-fetch("/api/update").then((r) => r.json()).then(({ mine, version, current }) => {
+const showVersion = ({ mine, version, current, beta }) => {
   $("number").textContent = version || `v${mine}${current ? "," : ""}`;
   $("isNew").hidden = !version;
   $("isCurrent").hidden = !current;
   $("update").classList.toggle("new", !!version);
   $("update").hidden = !mine;
+  $("update").href = `https://github.com/nairdam88/coconut-for-sktorrent/releases/${version ? `tag/v${version}` : "latest"}`;
   $("updateNow").hidden = !version;
-}).catch(() => {});
+  $("tests").hidden = beta === undefined;
+  $("beta").checked = !!beta;
+};
+fetch("/api/update").then((r) => r.json()).then(showVersion).catch(() => {});
+
+// It belongs to the server, so it is not a part of the settings that wait for Save.
+for (const kind of ["input", "change"]) $("beta").addEventListener(kind, (e) => e.stopPropagation());
+$("beta").addEventListener("change", async () => {
+  const on = $("beta").checked;
+  $("beta").disabled = true;
+  $("betaStatus").textContent = "";
+  try {
+    const r = await fetch("/api/beta", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+    if (!r.ok) throw r.status;
+    const got = await r.json();
+    showVersion(got);
+    if (on) $("betaStatus").textContent = got.version ? t().beta.found(got.version) : t().beta.none;
+  } catch { $("beta").checked = !on; $("betaStatus").textContent = t().beta.failed; }
+  $("beta").disabled = false;
+});
 
 $("updateNow").onclick = async () => {
   if (dirty && !confirm(t().update.sure)) return;

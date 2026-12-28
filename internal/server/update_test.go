@@ -19,7 +19,8 @@ func TestNewer(t *testing.T) {
 		a, b string
 		want bool
 	}{{"v0.1.1", "0.1.0", true}, {"v0.1.10", "0.1.9", true}, {"1.0.0", "0.9.9", true}, {"v0.1.0", "0.1.0", false}, {"v0.1.0", "0.2.0", false},
-		{"", "0.1.0", false}, {"v2", "0.1.0", false}, {"v0.2.0<script>", "0.1.0", false}} {
+		{"", "0.1.0", false}, {"v2", "0.1.0", false}, {"v0.2.0-beta.1", "0.1.10", true}, {"v0.2.0-beta.10", "0.2.0-beta.9", true}, {"v0.2.0", "0.2.0-beta.3", true},
+		{"v0.2.0-beta.3", "0.2.0", false}, {"v0.1.11", "0.2.0-beta.1", false}, {"v0.2.0-rc1", "0.1.0", false}, {"v0.2.0<script>", "0.1.0", false}} {
 		testkit.Want(t, newer(c.a, c.b), c.want)
 	}
 }
@@ -33,11 +34,11 @@ func TestUpdateIsShown(t *testing.T) {
 		want            string
 		asked           int
 	}{
-		{"0.1.0", `{"tag_name":"v0.2.0"}`, "", 200, "map[mine:0.1.0 version:0.2.0]", 1},
-		{"0.2.0", `{"tag_name":"v0.2.0"}`, "", 200, "map[current:true mine:0.2.0]", 1},
-		{"0.3.0", `{"tag_name":"v0.2.0"}`, "", 200, "map[current:true mine:0.3.0]", 1}, // a build from the newest source
-		{"0.1.0", `{"message":"Not Found"}`, "", 404, "map[mine:0.1.0]", 1},
-		{"0.1.0", `no`, "", 200, "map[mine:0.1.0]", 1},
+		{"0.1.0", `{"tag_name":"v0.2.0"}`, "", 200, "map[beta:false mine:0.1.0 version:0.2.0]", 1},
+		{"0.2.0", `{"tag_name":"v0.2.0"}`, "", 200, "map[beta:false current:true mine:0.2.0]", 1},
+		{"0.3.0", `{"tag_name":"v0.2.0"}`, "", 200, "map[beta:false current:true mine:0.3.0]", 1}, // a build from the newest source
+		{"0.1.0", `{"message":"Not Found"}`, "", 404, "map[beta:false mine:0.1.0]", 1},
+		{"0.1.0", `no`, "", 200, "map[beta:false mine:0.1.0]", 1},
 		{"0.0.0", `{"tag_name":"v0.2.0"}`, "", 200, "map[]", 0},
 		{"0.1.0", `{"tag_name":"v0.2.0"}`, "0", 200, "map[mine:0.1.0]", 0},
 	} {
@@ -104,4 +105,33 @@ func TestUpdateNow(t *testing.T) {
 	t.Setenv("UPDATE_CHECK", "0")
 	testkit.Want(t, press("application/json", ""), `409 {"error":"none"}`)
 	testkit.Want(t, len(asked), 1)
+}
+
+func TestTestVersions(t *testing.T) {
+	old := build.Version
+	defer func() { build.Version = old }()
+	build.Version = "0.1.10"
+	x := startOn(t, &fakenet.World{}, fakenet.Trip(func(r *http.Request) (*http.Response, error) {
+		body := `{"tag_name":"v0.1.10"}`
+		if r.URL.String() == allURL {
+			body = `[{"tag_name":"v0.3.0-beta.1","draft":true},{"tag_name":"v0.1.10"},{"tag_name":"v0.2.0-beta.2","prerelease":true},{"tag_name":"v0.2.0-beta.1","prerelease":true},{"tag_name":"nightly"}]`
+		}
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+	}))
+	x.app.beta = betaSwitch{filepath.Join(t.TempDir(), "beta")}
+	usual := "map[beta:false current:true mine:0.1.10]"
+	testkit.Want(t, x.json("/api/update"), usual)
+	for range 2 { // pressing it twice does no harm
+		_, out := x.post("/api/beta", `{"on":true}`)
+		testkit.Want(t, out, "map[beta:true mine:0.1.10 version:0.2.0-beta.2]")
+	}
+	r, _ := http.NewRequest("POST", x.url+"/api/beta", strings.NewReader(`{"on":false}`))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("X-Forwarded-For", "8.8.8.8") // from the internet
+	res, _ := http.DefaultClient.Do(r)
+	testkit.Want(t, []any{res.StatusCode, x.app.beta.on()}, "[404 true]")
+	for range 2 {
+		_, out := x.post("/api/beta", `{"on":false}`)
+		testkit.Want(t, out, usual)
+	}
 }

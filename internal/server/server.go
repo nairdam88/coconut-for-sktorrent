@@ -30,7 +30,7 @@ import (
 func newApp(st *settings.Store, rt http.RoundTripper) *app {
 	w := fetch.New(rt)
 	s := sktorrent.New(w)
-	a := &app{web: w, store: st, titles: titles.New(w), finder: search.New(s), skt: s, torbox: debrid.NewTorBox(w, s), realdebrid: debrid.NewRealDebrid(w, s), clicks: fetch.NewCache[string](1000), ahead: fetch.NewCache[bool](1000), live: &live.Videos{}, update: fetch.NewCache[string](1)}
+	a := &app{web: w, store: st, titles: titles.New(w), finder: search.New(s), skt: s, torbox: debrid.NewTorBox(w, s), realdebrid: debrid.NewRealDebrid(w, s), clicks: fetch.NewCache[string](1000), ahead: fetch.NewCache[bool](1000), live: &live.Videos{}, update: fetch.NewCache[string](2)}
 	a.shelf, a.discover, a.journal, a.seen = catalog.NewShelf(s, a.titles), catalog.NewDiscover(s, a.titles), journal.New(""), newSeen("")
 	w.Told = func(l fetch.Limit) { a.journal.Limit(l) }
 	return a
@@ -60,6 +60,7 @@ func (a *app) handler() http.Handler {
 	mux.HandleFunc("GET /api/info", a.info)
 	mux.HandleFunc("GET /api/update", a.updateRoute)
 	mux.HandleFunc("POST /api/update", a.updateNow)
+	mux.HandleFunc("POST /api/beta", a.setBeta)
 	mux.HandleFunc("GET /api/settings/{token}", a.getSettings)
 	mux.HandleFunc("POST /api/settings", a.saveSettings)
 	mux.HandleFunc("POST /api/preview", a.preview)

@@ -35,7 +35,7 @@ Rozbaľ ho, spusti `coconut` a otvor http://localhost:7100/configure. Stránka �
 
 Počítač musí byť zapnutý, kým pozeráš.
 
-**Aktualizácia:** keď vyjde nová verzia, hore na stránke s nastaveniami pribudne tlačidlo „Aktualizovať“. Coconut si ju stiahne, overí a spustí sa znova, nastavenia ostanú. Predošlá verzia ostane vedľa ako `coconut.old`. Verziu 0.1.1 a staršie treba ešte raz vymeniť ručne.
+**Aktualizácia:** keď vyjde nová verzia, hore na stránke s nastaveniami pribudne tlačidlo „Aktualizovať“. Coconut si ju stiahne, overí a spustí sa znova, nastavenia ostanú. Predošlá verzia ostane vedľa ako `coconut.old`. Kto chce novinky skôr, zapne si na tej stránke „Ponúkať beta verzie“. Verziu 0.1.1 a staršie treba ešte raz vymeniť ručne.
 
 Súbory nie sú podpísané, takže systém sa môže prvýkrát sťažovať:
 

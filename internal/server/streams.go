@@ -37,6 +37,7 @@ type app struct {
 	ahead      *fetch.Cache[bool] // episodes already prepared
 	update     *fetch.Cache[string]
 	updating   atomic.Bool
+	beta       betaSwitch
 	program    string // the file an update replaces
 	restart    func() // starts it again
 	tls        *homeTLS

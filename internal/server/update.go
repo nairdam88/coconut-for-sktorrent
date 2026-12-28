@@ -8,23 +8,27 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"coconut/internal/build"
+	"coconut/internal/disk"
 	"coconut/internal/selfupdate"
 	"coconut/internal/text"
 )
 
 // Is there a newer Coconut? GitHub is asked only when somebody opens the settings page, at most every 12 hours.
 // Nothing is downloaded until the owner presses "Update now". UPDATE_CHECK=0 turns both off.
+// The owner can also ask for test versions, such as v0.2.0-beta.1. On GitHub they are pre-releases, which "latest" never gives.
 
 const (
 	latestURL   = "https://api.github.com/repos/nairdam88/coconut-for-sktorrent/releases/latest"
+	allURL      = "https://api.github.com/repos/nairdam88/coconut-for-sktorrent/releases?per_page=30"
 	releasesURL = "https://github.com/nairdam88/coconut-for-sktorrent/releases/download/"
 )
 
-var versionRe = regexp.MustCompile(`^v?(\d{1,4})\.(\d{1,4})\.(\d{1,4})$`)
+var versionRe = regexp.MustCompile(`^v?(\d{1,4})\.(\d{1,4})\.(\d{1,4})(?:-beta\.(\d{1,4}))?$`)
 
 // newer compares versions such as v0.2.0. What is not a version is never newer.
 func newer(a, b string) bool {
@@ -37,21 +41,78 @@ func newer(a, b string) bool {
 			return text.Atoi(x[i]) > text.Atoi(y[i])
 		}
 	}
-	return false
+	if x[4] == "" || y[4] == "" { // the finished version comes after its tests
+		return x[4] == "" && y[4] != ""
+	}
+	return text.Atoi(x[4]) > text.Atoi(y[4])
 }
 
 func (a *app) latest(ctx context.Context) string {
-	v, _ := a.update.Get(ctx, "", 10*time.Second, func(ctx context.Context) (string, time.Duration, error) {
-		b, _, err := a.web.Send(ctx, "GET", latestURL, map[string]string{"Accept": "application/vnd.github+json"}, nil)
-		var out struct {
-			Tag string `json:"tag_name"`
+	address := latestURL
+	if a.beta.on() {
+		address = allURL
+	}
+	v, _ := a.update.Get(ctx, address, 10*time.Second, func(ctx context.Context) (string, time.Duration, error) {
+		b, _, err := a.web.Send(ctx, "GET", address, map[string]string{"Accept": "application/vnd.github+json"}, nil)
+		type release struct {
+			Tag   string `json:"tag_name"`
+			Draft bool
 		}
-		if err != nil || json.Unmarshal(b, &out) != nil {
+		if address == latestURL { // one release, the other address gives a list
+			b = slices.Concat([]byte("["), b, []byte("]"))
+		}
+		var list []release
+		if err != nil || json.Unmarshal(b, &list) != nil {
 			return "", time.Hour, nil // no internet or no answer: nobody has to know, later again
 		}
-		return out.Tag, 12 * time.Hour, nil
+		best := ""
+		for _, x := range list {
+			if !x.Draft && versionRe.MatchString(x.Tag) && (best == "" || newer(x.Tag, best)) {
+				best = x.Tag
+			}
+		}
+		return best, 12 * time.Hour, nil
 	})
 	return v
+}
+
+// betaSwitch is whether the owner wants test versions. It belongs to the server, not to one link: a file that is there or not.
+type betaSwitch struct{ file string }
+
+func (b betaSwitch) on() bool {
+	if b.file == "" {
+		return false
+	}
+	_, err := os.Stat(b.file)
+	return err == nil
+}
+
+func (b betaSwitch) set(on bool) error {
+	if on {
+		return disk.WriteFile(b.file, []byte("Coconut offers test versions while this file is here.\n"))
+	}
+	if err := os.Remove(b.file); !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// setBeta turns the test versions on or off. Only the owner at home can do it, and nothing is installed by it.
+func (a *app) setBeta(w http.ResponseWriter, r *http.Request) {
+	var in struct{ On bool }
+	if !fromHome(r) {
+		http.NotFound(w, r)
+		return
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if err := a.beta.set(in.On); err != nil {
+		log.Printf("test versions: %v", err)
+		reply(w, http.StatusInternalServerError, map[string]string{"error": "write"})
+		return
+	}
+	a.updateRoute(w, r)
 }
 
 // offered is the newer version for the owner at home, "" when there is none.
@@ -74,6 +135,9 @@ func (a *app) updateRoute(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{}
 	if fromHome(r) && build.Version != "0.0.0" {
 		out["mine"] = build.Version
+		if os.Getenv("UPDATE_CHECK") != "0" {
+			out["beta"] = a.beta.on()
+		}
 		if v, known := a.offered(r); v != "" {
 			out["version"] = v
 		} else if known {

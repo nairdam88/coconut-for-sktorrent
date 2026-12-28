@@ -79,6 +79,7 @@ func serve(exe string) bool {
 	var again atomic.Bool
 	a.program, a.restart = exe, func() { again.Store(true); stop() }
 	a.titles.Wiki = titles.NewWiki(a.titles.Web, filepath.Join(dir, "names.json"))
+	a.beta = betaSwitch{filepath.Join(dir, "beta")}
 	a.live = live.New()
 	a.journal = journal.New(filepath.Join(dir, "debug.json"))
 	a.seen = newSeen(filepath.Join(dir, "words.json"))
