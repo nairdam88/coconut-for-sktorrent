@@ -149,6 +149,12 @@ func (s *Client) Details(ctx context.Context, a Account, hash string) (*Details,
 	return s.details(ctx, a, hash, s.Limits(a).Files)
 }
 
+// KnownDetails is a page that was read before, nil when it was not.
+func (s *Client) KnownDetails(hash string) *Details {
+	d, _ := s.about.Known(hash)
+	return d
+}
+
 // Picture is the resolution from the page. It is only a nicety, so it gives up when it would ask too much in a minute.
 // It has its own queue, so a film that somebody starts does not wait behind it.
 func (s *Client) Picture(ctx context.Context, a Account, hash string) (int, error) {

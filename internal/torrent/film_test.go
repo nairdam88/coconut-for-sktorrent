@@ -1,6 +1,8 @@
 package torrent
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"coconut/internal/testkit"
@@ -11,12 +13,15 @@ type sized struct {
 	gb   float64
 }
 
-func pickFilm(film Film, torrent string, files ...sized) string {
-	var list []File
+func sizedFiles(files []sized) (list []File) {
 	for i, f := range files {
 		list = append(list, File{Path: f.path, Size: int64(f.gb * 1e9), ID: i})
 	}
-	if f := PickFilm(list, film, torrent); f != nil {
+	return list
+}
+
+func pickFilm(film Film, torrent string, files ...sized) string {
+	if f := PickFilm(sizedFiles(files), film, torrent); f != nil {
 		return f.Path
 	}
 	return ""
@@ -97,7 +102,15 @@ func TestFilmsInName(t *testing.T) {
 		"Kolja (1996)(CZ) DD5.1 [2160p]":                                                 0,
 		"Rocky 2 (1979)(CZ)":                                                             0,
 		"Film 2026-12-28 (CZ)":                                                           0,
-		"Harry Potter kolekce (2001-2011)":                                               0, // a pack, but of how many
+		"Návrat do budoucnosti I,II,III / Back to the Future I,II,III (1985/89/90)(CZ/EN)[1080p][BDRip] = CSFD 89%": 3,
+		"Navrat do budoucnosti I, II, III / Back to the Future I, II, III (1985/1989/1990)(2xCZ)":                   3,
+		"Rocky I-VI (1976-2006)(CZ)":                                  6,
+		"Smrtonosná past / Die Hard (1988-2013)(5 dílů)(1080p/2160p)": 5,
+		"Smrtonosna past 4.0 (2007)(1995)(CZ)[2160p]":                 0,
+		"Vojna a mier (1966)(2 časti)(CZ)":                            0,
+		"Henry V (1989)(CZ)":                                          0,
+		"Shrek: The Collection (2001-2010)(CZ)[720p] = CSFD 87%":      0,
+		"Harry Potter kolekce (2001-2011)":                            0, // a pack, but of how many
 	} {
 		if got := FilmsInName(name); got != n {
 			t.Errorf("%s: got %d, want %d", name, got, n)
@@ -105,6 +118,10 @@ func TestFilmsInName(t *testing.T) {
 	}
 	size, guess := EpisodeSize(Result{Name: "Matrix 1-3 (1999-2003)", Size: 12}, false, nil)
 	testkit.Want(t, []any{size, guess}, "[4 true]")
+	size, guess = EpisodeSize(Result{Name: "Shrek: The Collection (2001-2010)(CZ)", Size: 12}, false, nil)
+	testkit.Want(t, []any{size, guess}, "[12 true]") // of a pack, but how many films is not known
+	size, guess = EpisodeSize(Result{Name: "The Twilight Saga: New Moon (2009)", Size: 12}, false, nil)
+	testkit.Want(t, []any{size, guess}, "[12 false]")
 	// A whole pack opened from the search: no film is wanted more than the others.
 	testkit.Want(t, pickFilm(Film{[]string{"Matrix 1-3 filmů"}, 1999}, "Matrix 1-3 filmů", sized{"Matrix.avi", 1}, sized{"Matrix 2.avi", 2}), "Matrix 2.avi")
 }
@@ -121,4 +138,35 @@ func TestOneFilm(t *testing.T) {
 	testkit.Want(t, pickFilm(kolja, "Kolja Blu-ray (1996)", sized{"BDMV/STREAM/00001.m2ts", 30}, sized{"BDMV/STREAM/00002.m2ts", 29}, sized{"BDMV/STREAM/00003.m2ts", 28}), "BDMV/STREAM/00001.m2ts")
 	testkit.Want(t, pickFilm(Film{}, "Matrix 1-3", sized{"b.mkv", 2}, sized{"a.mkv", 1}), "b.mkv") // opened by ID, the film is not known
 	testkit.Want(t, pickFilm(kolja, "x", sized{"readme.txt", 1}), "")
+}
+
+// The names of files are from real packs.
+func TestFilmChoices(t *testing.T) {
+	choices := func(files ...sized) string {
+		out := []string{}
+		for _, c := range FilmChoices(sizedFiles(files)) {
+			out = append(out, fmt.Sprintf("%s (%d)", c.Film, c.Year))
+		}
+		return strings.Join(out, ", ")
+	}
+	testkit.Want(t, choices(sized{"Matrix Reloaded.2003.BDRip.CZ.EN.1080p.mkv", 4.3}, sized{"Matrix Revolutions.2003.BDRip.CZ.EN.1080p.mkv", 4.5}, sized{"Matrix.1999.BDRip.CZ.EN.1080p.mkv", 4.5}),
+		"Matrix (1999), Matrix Reloaded (2003), Matrix Revolutions (2003)")
+	testkit.Want(t, choices(sized{"Shrek/Shrek.2.2004.1080p.BluRay.HEVC.mkv", 4.8}, sized{"Shrek/Shrek.2001.1080p.BluRay.mkv", 4.7}, sized{"Shrek bonus filmy/Shrek.the.Halls.2007.mkv", .8}, sized{"Shrek/Shrek 1.txt", .001}),
+		"Shrek (2001), Shrek 2 (2004)")
+	testkit.Want(t, choices(sized{"Hobit Smaugova pustatina.mp4", 4.2}, sized{"Hobit Bitka piatich armád.mp4", 3.8}), "Hobit Bitka piatich armád (0), Hobit Smaugova pustatina (0)")
+	testkit.Want(t, choices(sized{"Die Hard 4.0.2007.CZ.1080p.kom.mkv", 11.5}, sized{"Die.Hard.1988.CZ.1080p.kom.mkv", 10.5}), "Die Hard (1988), Die Hard 4.0 (2007)")
+	testkit.Want(t, choices(sized{"Indiana Jones a Chrám zkázy (1984) CZ EN.mkv", 2}, sized{"Rocky II CZ dabing.avi", 2}), "Indiana Jones a Chrám zkázy (1984), Rocky II (0)")
+	testkit.Want(t, choices(sized{"Matrix.1999.mkv", 4}), "") // nothing to choose from
+	testkit.Want(t, choices(sized{"BDMV/STREAM/00001.m2ts", 30}, sized{"BDMV/STREAM/00002.m2ts", 29}), "")
+}
+
+func TestFindFile(t *testing.T) {
+	files := []File{{Path: "Pack/A/film.mkv", ID: 1}, {Path: "Pack/B/film.mkv", ID: 2}, {Path: "Pack/Hobit Bitka piatich armád.mp4", ID: 3}, {Path: "Pack/Matrix.mkv", ID: 4}, {Path: "Pack/Matrix.avi", ID: 5}}
+	find := func(path string) int {
+		if f := FindFile(files, path); f != nil {
+			return f.ID
+		}
+		return 0
+	}
+	testkit.Want(t, []any{find("B/film.mkv"), find("film.mkv"), find("Hobit Bitka piatich armad.mp4"), find("matrix.avi"), find("Matrix 2.avi")}, "[2 0 3 5 0]")
 }

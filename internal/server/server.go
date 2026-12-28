@@ -195,7 +195,8 @@ func (a *app) playRoute(w http.ResponseWriter, r *http.Request) {
 	}
 	// A player asks for the same video several times; the service is asked only once.
 	c := newClick(set, req, hash, r.URL.Query().Get("n"))
-	asked := strings.Join([]string{token, c.Key, playPath(req, hash), req.ID}, "|") // with the ID, a pack holds more films
+	c.File = r.URL.Query().Get("f")
+	asked := strings.Join([]string{token, c.Key, playPath(req, hash), req.ID, c.File}, "|") // with the ID, a pack holds more films
 	to, err := a.clicks.Get(r.Context(), asked, 45*time.Second, func(ctx context.Context) (string, time.Duration, error) {
 		if req.ID != "" && (req.Series || req.Only == nil) {
 			if t, err := a.titles.Of(ctx, req); err == nil { // known from the list, so it costs nothing

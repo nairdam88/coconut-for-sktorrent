@@ -67,6 +67,22 @@ func (c *Cache[T]) Get(ctx context.Context, key string, limit time.Duration, fn 
 	}
 }
 
+// Known is a result that is already here. It never asks.
+func (c *Cache[T]) Known(key string) (value T, ok bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if e := c.items[key]; e != nil {
+		select {
+		case <-e.done:
+			if e.err == nil && time.Now().Before(e.expires) {
+				return e.value, true
+			}
+		default:
+		}
+	}
+	return value, false
+}
+
 func (c *Cache[T]) trim() {
 	if len(c.items) < c.max {
 		return

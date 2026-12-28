@@ -67,7 +67,8 @@ type offer struct {
 	guess   bool
 	quality int
 	ready   bool
-	refused bool // Real-Debrid will most likely not take it
+	refused bool           // Real-Debrid will most likely not take it
+	film    torrent.Choice // one film from a pack that was opened as a whole
 }
 
 // offers finds the torrents and applies the user's settings.
@@ -80,7 +81,7 @@ func (a *app) offers(ctx context.Context, set settings.Settings, r titles.Reques
 		o := offer{Result: *r.Only, size: r.Only.Size, quality: torrent.Quality(r.Only.Name)}
 		ready, err := a.ready(ctx, set, []string{o.Hash})
 		o.ready = ready[o.Hash]
-		return []offer{o}, title, []journal.Step{{What: "names", Text: o.Name, Error: journal.ErrorCode(err)}}, nil
+		return a.eachFilm(ctx, set, r, []offer{o}), title, []journal.Step{{What: "names", Text: o.Name, Error: journal.ErrorCode(err)}}, nil
 	}
 	got := a.finder.Find(ctx, set.Account, title, r.Season, r.Episode)
 	notes := []journal.Step{{What: "names", Text: strings.Join(title.Names, " / ")}}
@@ -113,7 +114,7 @@ func (a *app) offers(ctx context.Context, set settings.Settings, r titles.Reques
 	}
 	notes = append(notes, a.pictures.fill(ctx, a.skt, set, list)...)
 	list, why := choose(list, set.Options)
-	return list, title, append(notes, why...), nil
+	return a.eachFilm(ctx, set, r, list), title, append(notes, why...), nil
 }
 
 func (a *app) ready(ctx context.Context, set settings.Settings, hashes []string) (map[string]bool, error) {
@@ -211,10 +212,14 @@ func (o offer) stream(base, token string, set settings.Options, r titles.Request
 	if o.size > 0 && !o.guess {
 		hints["videoSize"] = o.size
 	}
+	query := url.Values{"id": {r.ID}, "n": {o.Name}}
+	if o.film.Film != "" {
+		query.Set("f", o.film.File.Path)
+	}
 	return Stream{
 		Name:          name,
 		Title:         about, // never "description" too, for Stremio they are one field and it would refuse the result
-		URL:           base + "/u/" + token + "/play/" + playPath(r, o.Hash) + "?" + url.Values{"id": {r.ID}, "n": {o.Name}}.Encode(),
+		URL:           base + "/u/" + token + "/play/" + playPath(r, o.Hash) + "?" + query.Encode(),
 		BehaviorHints: hints,
 	}
 }
@@ -234,6 +239,9 @@ var (
 // and it finds the next episode of the same torrent by it.
 func (o offer) fileName(r titles.Request, t titles.Title) string {
 	name := strings.ReplaceAll(rating.ReplaceAllString(o.Name, ""), "/", "-")
+	if o.film.Film != "" {
+		name = torrent.FileName(o.film.File.Path)
+	}
 	if r.Series {
 		name = fmt.Sprintf("%s S%sE%s %s", t.Names[0], text.Pad(r.Season), text.Pad(r.Episode), name)
 	}

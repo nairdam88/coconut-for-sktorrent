@@ -215,7 +215,7 @@ func LanguageFits(chosen, langs []string) bool {
 func EpisodeSize(r Result, series bool, counts map[int]int) (size int64, guess bool) {
 	if !series {
 		n := max(FilmsInName(r.Name), 1)
-		return r.Size / int64(n), n > 1
+		return r.Size / int64(n), n > 1 || uncounted(r.Name)
 	}
 	n := EpisodesInName(r.Name)
 	if n == 0 {

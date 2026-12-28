@@ -18,6 +18,7 @@ import (
 	"coconut/internal/sktorrent"
 	"coconut/internal/testkit"
 	"coconut/internal/text"
+	"coconut/internal/titles"
 	"coconut/internal/torrent"
 )
 
@@ -170,6 +171,58 @@ func TestFilmFromPackPlays(t *testing.T) {
 	}
 	testkit.Want(t, play("Farma 3 (2012).mkv", "Farma 1 (2008).mkv", "Farma 2 (2010).mkv"), "302 https://cdn.test/1")
 	testkit.Want(t, play("Farma 3 (2012).mkv", "Farma 2 (2010).mkv"), "404 ") // better nothing than another film
+}
+
+// A pack opened from the search or a list: each of its films is a result.
+func TestFilmsOfAnOpenedPack(t *testing.T) {
+	files := []string{"Farma 3 (2012).mkv", "Farma 1 (2008).mkv", "Farma 2 (2010).mkv"}
+	pack := torrent.Result{Hash: testkit.Hash("a"), Name: "Farma 1-3 (2008-2012)(SK)[1080p]", Category: "Filmy", Size: 6 << 30}
+	about := fakenet.PageOf(pack.Name, files...)
+	open := func(x tester, token, id string) (out []Stream) {
+		t.Helper()
+		b, _ := json.Marshal(x.json("/u/" + token + "/stream/movie/" + url.PathEscape(id) + ".json")["streams"])
+		testkit.Want(t, json.Unmarshal(b, &out), nil)
+		return out
+	}
+	for _, id := range []string{titles.TorrentID(pack), titles.NameID([]string{"Farma 1-3"}, 2008)} {
+		x := start(t, &fakenet.World{About: about, Holds: files, Shared: map[string]bool{pack.Hash: true}, Torrents: []torrent.Result{pack, {Hash: testkit.Hash("b"), Name: "Farma 1-3 (2008-2012)(CZ)[720p]", Category: "Filmy"}}})
+		token := x.profile(func(s *settings.Settings) { s.MaxResults = 1 }) // the limit counts torrents, not films
+		list := open(x, token, id)
+		testkit.Want(t, len(list), 3)
+		for i, want := range []string{"Farma 1 (2008)", "Farma 2 (2010)", "Farma 3 (2012)"} {
+			testkit.Want(t, strings.Contains(list[i].Title, want) && strings.Contains(list[i].Title, "1.6 GB"), true)
+			testkit.Want(t, x.open(list[i].URL), "302 https://cdn.test/"+[]string{"1", "2", "0"}[i])
+		}
+		testkit.Want(t, x.called("details"), 1)
+		open(x, token, id)
+		testkit.Want(t, x.called("details"), 1) // the page is remembered
+	}
+
+	// Without the page the pack stays as it was.
+	x := start(t, &fakenet.World{About: "<html></html>", Holds: files, Shared: map[string]bool{pack.Hash: true}})
+	list := open(x, x.profile(nil), titles.TorrentID(pack))
+	testkit.Want(t, len(list), 1)
+	testkit.Want(t, strings.HasPrefix(x.open(list[0].URL), "302 https://cdn.test/"), true)
+
+	// P2P takes the files from the .torrent file, a guest cannot have it.
+	file := testkit.File("Farma", "SECRET", files...)
+	parsed, _ := torrent.ParseTorrent(file)
+	pack.Hash = parsed.Hash
+	for _, guest := range []bool{false, true} {
+		x := start(t, &fakenet.World{About: about, File: file})
+		list := open(x, x.profile(func(s *settings.Settings) {
+			s.Service, s.TorBox = "p2p", ""
+			if guest {
+				s.Account = sktorrent.Account{}
+			}
+		}), titles.TorrentID(pack))
+		testkit.Want(t, x.called("details"), 0)
+		if guest {
+			testkit.Want(t, []any{len(list), list[0].FileIdx == nil}, "[1 true]")
+			continue
+		}
+		testkit.Want(t, []any{len(list), *list[0].FileIdx, *list[1].FileIdx, *list[2].FileIdx}, "[3 1 2 0]")
+	}
 }
 
 func TestLongShowIsAskedExactly(t *testing.T) {

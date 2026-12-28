@@ -2,6 +2,7 @@ package torrent
 
 import (
 	"regexp"
+	"sort"
 	"strings"
 
 	"coconut/internal/text"
@@ -123,13 +124,18 @@ func titleIn(words []string, titles [][]string) (sure, length int) {
 
 // IsFilmPack tells from the name of a torrent whether it holds more films.
 func IsFilmPack(name string) bool {
-	return filmPack.MatchString(text.Words(name)) || partsRe.MatchString(channels.ReplaceAllString(text.Fold(name), " "))
+	return FilmsInName(name) > 1 || filmPack.MatchString(text.Words(name)) || partsRe.MatchString(channels.ReplaceAllString(text.Fold(name), " "))
 }
 
 var (
 	filmRange = regexp.MustCompile(`(?:^|[^\d.])([1-9]|1\d)\.?\s*-\s*([2-9]|1\d)(?:[^\d.]|\.?\s|$)`)
 	filmList  = regexp.MustCompile(`(?:^|[^\d.,])1(?:\s*[,+&]\s*\d{1,2})+(?:[^\d.]|$)`)
 	filmCount = regexp.MustCompile(`\b(\d{1,2}) (?:film(?:u|y|ov|s)?|movies?)\b`)
+	partCount = regexp.MustCompile(`\b(\d{1,2}) (?:dilu|dily|dielov|diely|casti)\b`)
+	romanList = regexp.MustCompile(`\bi(?:\s*[,+&]\s*(?:iii?|iv|vi{0,3}|ix|x))+\b`)
+	romanSpan = regexp.MustCompile(`\bi\s*-\s*(iii?|iv|vi{0,3}|ix|x)\b`)
+	romanRe   = regexp.MustCompile(`[ivx]+`)
+	yearSpan  = regexp.MustCompile(`\b(?:19|20)\d\d\s*[-–]\s*(?:19|20)\d\d\b`)
 	manyWords = []struct {
 		word string
 		n    int
@@ -148,12 +154,27 @@ func FilmsInName(name string) int {
 	if g := filmCount.FindStringSubmatch(text.Words(t)); g != nil && text.Atoi(g[1]) > 1 {
 		return text.Atoi(g[1])
 	}
+	if g := partCount.FindStringSubmatch(text.Words(t)); g != nil && text.Atoi(g[1]) > 2 { // "2 časti" is mostly one film on two discs
+		return text.Atoi(g[1])
+	}
+	if l := romanList.FindString(t); l != "" {
+		return len(romanRe.FindAllString(l, -1))
+	}
+	if g := romanSpan.FindStringSubmatch(t); g != nil {
+		return text.Atoi(text.First(romans[g[1]], map[string]string{"v": "5", "x": "10"}[g[1]]))
+	}
 	for _, m := range manyWords {
 		if strings.Contains(t, m.word) {
 			return m.n
 		}
 	}
 	return 0
+}
+
+// uncounted is a pack that does not say how many films it holds: "Shrek: The Collection (2001-2010)".
+// The span of years is needed too, "The Twilight Saga: New Moon (2009)" is one film.
+func uncounted(name string) bool {
+	return FilmsInName(name) == 0 && IsFilmPack(name) && yearSpan.MatchString(name)
 }
 
 // OneFilm keeps the names of a film. Somebody can also open a whole pack ("Matrix 1-3") from the search or a list,
@@ -171,9 +192,7 @@ func PickFilm(files []File, film Film, names ...string) *File {
 	if most == nil || len(film.Titles) == 0 {
 		return most
 	}
-	list := text.Filter(all, func(x *fileInfo) bool {
-		return x.File.Size*5 >= most.Size && !extraWord.MatchString(text.Words(fileName(x)))
-	})
+	list := films(all, most)
 	if len(list) == 0 {
 		return most
 	}
@@ -194,6 +213,103 @@ func PickFilm(files []File, film Film, names ...string) *File {
 		return nil
 	}
 	return most
+}
+
+// films leaves out what is much smaller than the biggest video, and bonuses.
+func films(all []*fileInfo, most *File) []*fileInfo {
+	return text.Filter(all, func(x *fileInfo) bool {
+		return x.File.Size*5 >= most.Size && !extraWord.MatchString(text.Words(fileName(x)))
+	})
+}
+
+// Choice is one film of a pack that was opened as a whole.
+type Choice struct {
+	File File
+	Film string
+	Year int
+}
+
+var (
+	letterRe  = regexp.MustCompile(`\pL{2}`)
+	fileYear  = regexp.MustCompile(`[\s._(\[-]+((?:19|20)\d\d)(?:[\s._)\]-]|$)`)
+	labelWord = regexp.MustCompile(`^(?:\d{3,4}[pi]|cz|sk|en|cze|slo|czdab\w*|skdab\w*|dabing|web|web-?(?:dl|rip)|blu-?ray|b[dr]rip|dvd\w*|hdtv|tvrip|remux|xvid|divx|hevc|avc|av1|[xh]26[45]|ac3|dts|uhd|4k)$`)
+)
+
+// FilmChoices are the films in a pack, by year when every file has one. nil when there is nothing to choose from.
+func FilmChoices(files []File) []Choice {
+	all := Videos(files, nil)
+	most := biggest(all)
+	if most == nil {
+		return nil
+	}
+	var out []Choice
+	years := true
+	for _, x := range films(all, most) {
+		if c := (Choice{File: *x.File}); letterRe.MatchString(fileName(x)) && !strings.HasSuffix(strings.ToLower(x.File.Path), ".m2ts") {
+			c.Film, c.Year = filmLabel(x.File.Path)
+			years = years && c.Year > 0
+			out = append(out, c)
+		}
+	}
+	if len(out) < 2 {
+		return nil
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if a, b := out[i], out[j]; years && a.Year != b.Year {
+			return a.Year < b.Year
+		}
+		return text.Fold(out[i].Film) < text.Fold(out[j].Film)
+	})
+	return out
+}
+
+// FileName is the name of a file without folders and the ending.
+func FileName(path string) string {
+	path = path[strings.LastIndexAny(path, `/\`)+1:]
+	if i := strings.LastIndex(path, "."); i > 0 && len(path)-i <= 5 {
+		path = path[:i]
+	}
+	return path
+}
+
+// filmLabel makes "Shrek 2" and 2004 of "Shrek.2.2004.1080p.BluRay.mkv".
+func filmLabel(path string) (string, int) {
+	name, year := FileName(path), 0
+	if m := fileYear.FindStringSubmatchIndex(name); m != nil && m[0] > 0 {
+		year, name = text.Atoi(name[m[2]:m[3]]), name[:m[0]]
+	}
+	if !strings.Contains(name, " ") {
+		name = strings.NewReplacer(".", " ", "_", " ").Replace(name)
+	}
+	words := strings.Fields(name)
+	for i, w := range words {
+		if i > 0 && labelWord.MatchString(strings.Trim(text.Fold(w), "()[],.-")) {
+			words = words[:i]
+			break
+		}
+	}
+	return text.First(strings.Trim(strings.Join(words, " "), " -.,([_"), FileName(path)), year
+}
+
+// FindFile finds a file chosen by its path. The page of SKTorrent and the services can write the folders differently.
+func FindFile(files []File, path string) *File {
+	same := func(a, b string) bool {
+		return strings.EqualFold(a, b) || text.Letters(a) != "" && text.Letters(a) == text.Letters(b)
+	}
+	var found []File
+	for _, f := range files {
+		if same(FileName(f.Path), FileName(path)) && same(extRe.FindString(strings.ToLower(f.Path)), extRe.FindString(strings.ToLower(path))) {
+			found = append(found, f)
+		}
+	}
+	whole := text.Filter(found, func(f File) bool { return strings.HasSuffix(text.Letters(f.Path), text.Letters(path)) })
+	if len(whole) > 0 {
+		found = whole
+	}
+	if len(found) != 1 { // two files of one name: better nothing than the wrong one
+		return nil
+	}
+	return &found[0]
 }
 
 func fileName(x *fileInfo) string {

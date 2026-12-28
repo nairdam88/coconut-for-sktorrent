@@ -38,10 +38,14 @@ type Click struct {
 	Key             string
 	Titles          []string // names of the show or film, for torrents that hold more of them
 	Year            int      // of the film
+	File            string   // exactly this file, chosen from a pack
 	Private         bool     // keep the user's own tracker in the file
 }
 
 func (c Click) Pick(files []torrent.File, names ...string) *torrent.File {
+	if c.File != "" {
+		return torrent.FindFile(files, c.File)
+	}
 	if c.Series {
 		return torrent.PickEpisode(files, c.Titles, c.Season, c.Episode, append([]string{c.Name}, names...)...)
 	}

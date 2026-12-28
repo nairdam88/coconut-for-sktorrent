@@ -58,13 +58,21 @@ func (o offer) values(set settings.Options, r titles.Request, t titles.Title) ma
 		}
 		v["episode"], v["code"] = fmt.Sprintf(episode, r.Season, r.Episode), "S"+text.Pad(r.Season)+"E"+text.Pad(r.Episode)
 	}
+	if o.film.Film != "" { // one film from an opened pack
+		v["title"], v["torrent"] = o.film.Film, torrent.FileName(o.film.File.Path)
+		if delete(v, "year"); o.film.Year > 0 {
+			v["year"] = fmt.Sprint(o.film.Year)
+		}
+	}
 	names, pictures := []string{}, []string{}
 	for _, x := range torrent.LangRe.FindAllString(o.Name, -1) {
 		x = strings.ToUpper(x)
 		names, pictures = append(names, x), append(pictures, flags[x])
 	}
 	v["langs"], v["flags"] = strings.Join(text.Unique(names), " "), strings.Join(text.Unique(pictures), " / ")
-	if o.guess {
+	if o.guess && o.size == o.Size && !r.Series { // a pack of nobody knows how many films
+		v["size"], v["pack"] = "", v["size"]
+	} else if o.guess {
 		v["size"] = "~" + v["size"]
 	}
 	if whole := text.FormatSize(o.Size); o.Size > 0 && whole != text.FormatSize(o.size) {
