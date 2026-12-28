@@ -42,7 +42,7 @@ const texts = {
 };
 let suggested = ["CAM", "3D", "HDR", "Dolby Vision", "HEVC", "Remux", "Atmos", "EN"];
 const withKey = ["torbox", "realdebrid", "tmdb", "tvdb"];
-const switches = ["anonymous", "trackers", "langOnly", "readyOnly", "hideAdult", "nextEpisode", "searchRow"];
+const switches = ["anonymous", "trackers", "langOnly", "readyOnly", "hideAdult", "nextEpisode", "searchRow", "moreRow"];
 const numbers = ["minSeeds", "maxPerRes", "maxResults", "catalogHours"];
 let token = (location.pathname.match(/^\/u\/([0-9a-f]{32})\//) || [])[1] || "";
 let options, info, keys = {}, account = "", changing = {}, loggingOut = false, dirty = false, message = "", fileAccount = null; // fileAccount: a login from a backup, saved with the rest

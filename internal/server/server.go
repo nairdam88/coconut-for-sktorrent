@@ -140,7 +140,7 @@ func (a *app) manifest(w http.ResponseWriter, r *http.Request) {
 	}
 	lists, kinds := set.ManifestCatalogs()
 	ids, resources := []string{"tt", "tmdb:", "tvdb:", "tvdb-"}, []any{"stream"}
-	if len(lists) > 0 {
+	if len(lists) > 0 || set.MoreRow {
 		ids = append(ids, "cot:", "con:")
 		resources = []any{"catalog", map[string]any{"name": "meta", "types": []string{"movie", "series", "other"}, "idPrefixes": []string{"cot:", "con:"}},
 			map[string]any{"name": "stream", "types": kinds, "idPrefixes": ids}}
@@ -163,6 +163,11 @@ func (a *app) streamRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, json := strings.CutSuffix(r.PathValue("id"), ".json")
+	if of, _, more := titles.ParseMoreID(id); more { // the page behind the last row: the same torrents without the two limits
+		id, set.MaxPerRes, set.MaxResults, set.MoreRow = of, 0, 0, false
+		req, _ := titles.ParseID(id)
+		r.SetPathValue("kind", titles.Kind(req.Series))
+	}
 	req, known := titles.ParseID(id)
 	fits := r.PathValue("kind") == titles.Kind(req.Series) || req.Only != nil
 	if !json || !known || !fits {
@@ -172,7 +177,7 @@ func (a *app) streamRoute(w http.ResponseWriter, r *http.Request) {
 	req.Keys = set.Keys()
 	ctx, cancel := context.WithTimeout(r.Context(), search.SearchTime)
 	defer cancel()
-	reply(w, 200, map[string]any{"streams": a.streams(ctx, baseURL(r), token, set, req)})
+	reply(w, 200, map[string]any{"streams": a.streams(ctx, baseURL(r), token, set, req, pageLink(r))})
 }
 
 var hashRe = regexp.MustCompile(`^[0-9a-f]{40}$`)

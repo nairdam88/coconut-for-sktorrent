@@ -102,6 +102,10 @@ func (a *app) metaRoute(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if id, name, more := titles.ParseMoreID(strings.TrimSuffix(r.PathValue("id"), ".json")); more {
+		answer(w, true, "meta", moreMeta(set.Options, id, name, baseURL(r)))
+		return
+	}
 	req, ok := titles.ParseOwnID(strings.TrimSuffix(r.PathValue("id"), ".json"))
 	if !ok {
 		reply(w, http.StatusNotFound, map[string]any{"meta": nil})
