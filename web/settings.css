@@ -63,6 +63,9 @@ label { display: block; font-size: 20px; font-weight: 700; line-height: 1.25; }
 .switch { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .switch p { grid-column: 1; margin: 0; }
 .switch input { grid-column: 2; grid-row: 1 / span 2; }
+/* What is still being tried out has its own background, from edge to edge of the box */
+.trial { margin: 0 calc(-1 * var(--pad)); padding-inline: var(--pad); background: color-mix(in srgb, var(--c) 40%, var(--paper)); }
+.trialTag { display: inline-block; padding: 3px 8px 0; background: var(--on); color: var(--c); font-size: 14px; }
 
 input:not([type=checkbox]), select { width: 100%; min-height: 48px; padding: 3px 14px 0; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); font-size: 18px; }
 input + input, select + input { margin-top: 10px; }
