@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"coconut/internal/settings"
+	"coconut/internal/text"
 	"coconut/internal/titles"
 	"coconut/internal/torrent"
 )
@@ -18,21 +19,33 @@ const choiceWait = 4 * time.Second
 
 // wholePack tells whether a pack of films may have been opened, not one film. Only our own entries can be that.
 // "The Twilight Saga: New Moon" gets here too; a torrent with one film has nothing to choose from, so it stays.
-func wholePack(r titles.Request) bool {
+func wholePack(r titles.Request, items []torrent.Result) bool {
 	if r.Series {
 		return false
 	}
 	if r.Only != nil {
 		return torrent.IsFilmPack(r.Only.Name)
 	}
-	return slices.ContainsFunc(r.Names, torrent.IsFilmPack)
+	if slices.ContainsFunc(r.Names, torrent.IsFilmPack) {
+		return true
+	}
+	// "Dědictví ... / Dědictví ... (1992/2014)": only the years of the torrents tell it. Every torrent of this entry must be such,
+	// "Matrix / The Matrix (1999-2003)" is in the same entry as the single film.
+	packs := 0
+	for _, x := range items {
+		if names, _, _ := torrent.SplitName(x.Name); len(r.Names) == 0 || !slices.Equal(text.Unique([]string{names[0], text.Last(names)}), r.Names) {
+			continue
+		}
+		if !torrent.IsFilmPack(x.Name) {
+			return false
+		}
+		packs++
+	}
+	return packs > 0
 }
 
-// eachFilm puts the films in the place of their pack. A pack whose files are not known stays as it is.
-func (a *app) eachFilm(ctx context.Context, set settings.Settings, r titles.Request, list []offer) []offer {
-	if !wholePack(r) {
-		return list
-	}
+// eachFilm puts the films in the place of their pack, when a whole pack was opened. A pack whose files are not known stays as it is.
+func (a *app) eachFilm(ctx context.Context, set settings.Settings, list []offer) []offer {
 	ctx, cancel := context.WithTimeout(ctx, choiceWait)
 	defer cancel()
 	out, asked := []offer{}, false

@@ -225,6 +225,38 @@ func TestFilmsOfAnOpenedPack(t *testing.T) {
 	}
 }
 
+// Two films that only the years give away, and settings that hide everything.
+func TestTwoFilmsAndHiddenBySettings(t *testing.T) {
+	one, two := "Dedictvi aneb A", "Dedictvi aneb B"
+	files := []string{two + " (2014).mkv", one + " (1992).mkv"}
+	single := torrent.Result{Hash: testkit.Hash("c"), Name: one + " / " + two + " (1992)(CZ)", Category: "Filmy", Seeds: 7}
+	open := func(change func(*settings.Settings), more ...torrent.Result) (tester, []any) {
+		name := one + " / " + two + " (1992/2014)(CZ)[1080p]"
+		x := start(t, &fakenet.World{About: fakenet.PageOf(name, files...), Holds: files, Shared: map[string]bool{}, Torrents: append([]torrent.Result{{Hash: testkit.Hash("a"), Name: name, Category: "Filmy", Seeds: 7}}, more...)})
+		return x, x.json("/u/" + x.profile(change) + "/stream/movie/" + url.PathEscape(titles.NameID([]string{one, two}, 1992)) + ".json")["streams"].([]any)
+	}
+	x, list := open(nil)
+	testkit.Want(t, len(list), 2)
+	testkit.Want(t, strings.Contains(each(list, "title")[1].(string), two+" (2014)"), true)
+	x.w.Shared[testkit.Hash("a")] = true
+	testkit.Want(t, x.open(each(list, "url")[1].(string)), "302 https://cdn.test/0")
+	_, list = open(nil, single) // the entry has the film alone too, so it is not a pack
+	testkit.Want(t, len(list), 2)
+	testkit.Want(t, strings.Contains(fmt.Sprint(each(list, "url")), "&f="), false)
+
+	_, list = open(func(s *settings.Settings) { s.MinSeeds = 10 })
+	testkit.Want(t, each(list, "title"), "[Všetko, čo sa našlo, skryli tvoje nastavenia:\nNajmenej seederov 10: 1]")
+	_, list = open(func(s *settings.Settings) { s.MinSeeds, s.Page, s.Res = 10, "en", []string{"720p"} })
+	testkit.Want(t, each(list, "title"), "[Your settings hid everything that was found:\nResolution: 1]")
+
+	// The largest size is for one film. The fake torrents have 2 GB.
+	for name, n := range map[string]int{"Farma 1-3": 1, "Farma 1-2": 0} {
+		x := start(t, &fakenet.World{Torrents: []torrent.Result{{Hash: testkit.Hash("a"), Name: name + " (2008-2012)(SK)", Category: "Filmy"}}})
+		x.json("/u/" + x.profile(func(s *settings.Settings) { s.MaxSize = .8 }) + "/stream/movie/" + url.PathEscape(titles.NameID([]string{name}, 2008)) + ".json")
+		testkit.Want(t, x.journal()[0].Shown, n)
+	}
+}
+
 func TestLongShowIsAskedExactly(t *testing.T) {
 	w := &fakenet.World{}
 	for i := 70; i > 0; i-- {

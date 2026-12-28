@@ -36,6 +36,10 @@ func TestGroups(t *testing.T) {
 func TestDescribe(t *testing.T) {
 	d := &sktorrent.Details{CSFD: "58"}
 	testkit.Want(t, Describe(titles.Meta{Type: "series"}, d, nil, "sk", "").Description, "ČSFD 58 %\n\nPopis nemáme.")
+	told := &sktorrent.Details{Story: "Zo SKTorrentu."}
+	testkit.Want(t, Describe(titles.Meta{Type: "movie"}, told, nil, "sk", "").Description, "Zo SKTorrentu.") // better than nothing
+	testkit.Want(t, Describe(titles.Meta{Type: "movie"}, told, &titles.Meta{Description: "Z IMDb."}, "sk", "").Description, "Z IMDb.")
+	testkit.Want(t, Describe(titles.Meta{Type: "series"}, told, &titles.Meta{Description: "Z IMDb."}, "sk", "").Description, "Zo SKTorrentu.")
 	imdb := &titles.Meta{Description: "Four friends meet.", Cast: []string{"A B"}, Director: []string{"Other"}, Runtime: "95 min", IMDbRating: "7.2"}
 	d = &sktorrent.Details{CSFD: "58", Country: "USA", Length: "140 min", Director: []string{"Jana Nová"}, Story: fakenet.Story}
 	m := Describe(titles.Meta{Type: "movie"}, d, imdb, "sk", "")

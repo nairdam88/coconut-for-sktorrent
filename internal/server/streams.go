@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log"
@@ -65,6 +66,7 @@ type offer struct {
 	torrent.Result
 	size    int64
 	guess   bool
+	each    int64 // about one film, when the whole pack was opened: the largest size counts for one film
 	quality int
 	ready   bool
 	refused bool           // Real-Debrid will most likely not take it
@@ -81,7 +83,11 @@ func (a *app) offers(ctx context.Context, set settings.Settings, r titles.Reques
 		o := offer{Result: *r.Only, size: r.Only.Size, quality: torrent.Quality(r.Only.Name)}
 		ready, err := a.ready(ctx, set, []string{o.Hash})
 		o.ready = ready[o.Hash]
-		return a.eachFilm(ctx, set, r, []offer{o}), title, []journal.Step{{What: "names", Text: o.Name, Error: journal.ErrorCode(err)}}, nil
+		list := []offer{o}
+		if wholePack(r, nil) {
+			list = a.eachFilm(ctx, set, list)
+		}
+		return list, title, []journal.Step{{What: "names", Text: o.Name, Error: journal.ErrorCode(err)}}, nil
 	}
 	got := a.finder.Find(ctx, set.Account, title, r.Season, r.Episode)
 	notes := []journal.Step{{What: "names", Text: strings.Join(title.Names, " / ")}}
@@ -101,11 +107,14 @@ func (a *app) offers(ctx context.Context, set settings.Settings, r titles.Reques
 	if err != nil {
 		notes = append(notes, journal.Step{What: set.Service, Error: journal.ErrorCode(err)})
 	}
+	whole := wholePack(r, got.Items)
 	list := make([]offer, len(got.Items))
 	for i, x := range got.Items {
 		o := offer{Result: x, quality: torrent.Quality(x.Name), ready: ready[x.Hash], refused: set.Service == "realdebrid" && !ready[x.Hash] && debrid.OftenRefused.MatchString(x.Name)}
 		if o.size = x.Size; r.Series || len(torrent.OneFilm(title.Names)) > 0 { // otherwise a whole pack is opened
 			o.size, o.guess = torrent.EpisodeSize(x, r.Series, title.Counts)
+		} else {
+			o.each, _ = torrent.EpisodeSize(x, false, nil)
 		}
 		list[i] = o
 	}
@@ -114,7 +123,10 @@ func (a *app) offers(ctx context.Context, set settings.Settings, r titles.Reques
 	}
 	notes = append(notes, a.pictures.fill(ctx, a.skt, set, list)...)
 	list, why := choose(list, set.Options)
-	return a.eachFilm(ctx, set, r, list), title, append(notes, why...), nil
+	if whole {
+		list = a.eachFilm(ctx, set, list)
+	}
+	return list, title, append(notes, why...), nil
 }
 
 func (a *app) ready(ctx context.Context, set settings.Settings, hashes []string) (map[string]bool, error) {
@@ -159,7 +171,10 @@ func choose(list []offer, set settings.Options) ([]offer, []journal.Step) {
 		}
 		return text.Contains(set.Res, "sd") // old rips rarely say their resolution
 	})
-	keep("size", fmt.Sprint(set.MaxSize, " GB"), set.MaxSize > 0, func(o offer) bool { return o.size > 0 && float64(o.size) <= set.MaxSize*(1<<30) })
+	keep("size", fmt.Sprint(set.MaxSize, " GB"), set.MaxSize > 0, func(o offer) bool {
+		size := cmp.Or(o.each, o.size)
+		return size > 0 && float64(size) <= set.MaxSize*(1<<30)
+	})
 	keep("seeds", fmt.Sprint(set.MinSeeds), set.MinSeeds > 0, func(o offer) bool { return o.ready || o.Seeds >= set.MinSeeds })
 	keep("ready", "", set.ReadyOnly, func(o offer) bool { return o.ready })
 
@@ -303,12 +318,43 @@ func (a *app) streams(ctx context.Context, base, token string, set settings.Sett
 		if len(title.Trouble) > 0 && entry.Why == "names" {
 			return note(set.Options, base, token, "Služba s českými a slovenskými názvami teraz neodpovedá.\nSkús to znova o minútu.", "The service with Czech and Slovak names is not answering.\nTry again in a minute.")
 		}
+		if entry.Why == "settings" {
+			if sk, en := hiddenBy(notes, "sk"), hiddenBy(notes, "en"); sk != "" {
+				return note(set.Options, base, token, "Všetko, čo sa našlo, skryli tvoje nastavenia:\n"+sk, "Your settings hid everything that was found:\n"+en)
+			}
+		}
 		return []Stream{}
 	}
 	if len(out) == 0 && !set.Account.OK() {
 		return note(set.Options, base, token, "Našli sa len balíky.\nPri P2P sa pre ne prihlás na SKTorrent.", "Only packs were found.\nWith P2P they need an SKTorrent login.")
 	}
 	return out
+}
+
+// settingNames are the names from the settings page. Hidden 18+ torrents are not here: they are not mentioned at all.
+var settingNames = map[string][2]string{
+	"words": {"Zakázané slová", "Blocked words"}, "lang": {"Len tieto jazyky", "Only these languages"}, "res": {"Rozlíšenie", "Resolution"},
+	"size": {"Najväčšia veľkosť", "Largest size"}, "seeds": {"Najmenej seederov", "Fewest seeders"}, "ready": {"Len pripravené (cached)", "Only ready (cached)"},
+}
+
+// hiddenBy tells which settings hid the torrents, and how many each.
+func hiddenBy(steps []journal.Step, page string) string {
+	lines := []string{}
+	for _, s := range steps {
+		name, ok := settingNames[s.What]
+		if !ok || s.N == s.Of {
+			continue
+		}
+		line := name[0]
+		if page == "en" {
+			line = name[1]
+		}
+		if s.What == "size" || s.What == "seeds" {
+			line += " " + s.Text
+		}
+		lines = append(lines, fmt.Sprintf("%s: %d", line, s.Of-s.N))
+	}
+	return strings.Join(lines, "\n")
 }
 
 func orEmpty(err error) string {

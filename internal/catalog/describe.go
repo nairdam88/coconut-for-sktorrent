@@ -27,7 +27,7 @@ func DirectMeta(r torrent.Result, kind, page string) titles.Meta {
 }
 
 // Describe fills the item: first from the torrent's page (in Czech or Slovak), the rest from IMDb.
-// The stories people write for films are poor, so a film takes only the IMDb one.
+// The stories people write for films are often poor, so a film takes the IMDb one first.
 func Describe(m titles.Meta, d *sktorrent.Details, imdb *titles.Meta, page, note string) titles.Meta {
 	known := d != nil
 	if d == nil {
@@ -47,9 +47,9 @@ func Describe(m titles.Meta, d *sktorrent.Details, imdb *titles.Meta, page, note
 	m.Runtime, m.Country = text.First(d.Length, imdb.Runtime), text.First(d.Country, imdb.Country)
 	m.ReleaseInfo, m.IMDbRating = text.First(d.Year, imdb.ReleaseInfo), imdb.IMDbRating
 	m.Logo, m.Background = imdb.Logo, text.First(imdb.Background, m.Background)
-	story := d.Story
+	story := text.First(d.Story, imdb.Description)
 	if m.Type == "movie" {
-		story = ""
+		story = text.First(imdb.Description, d.Story)
 	}
 	none := "Popis sa teraz nepodarilo načítať."
 	switch {
@@ -60,7 +60,7 @@ func Describe(m titles.Meta, d *sktorrent.Details, imdb *titles.Meta, page, note
 	case page == "en":
 		none = "The description could not be loaded now."
 	}
-	parts := []string{text.First(story, imdb.Description, none), note}
+	parts := []string{text.First(story, none), note}
 	if d.CSFD != "" {
 		parts = append([]string{"ČSFD " + d.CSFD + " %"}, parts...)
 	}
