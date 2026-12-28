@@ -14,7 +14,7 @@ const texts = {
     service: { torbox: ["TorBox", "TorBox torrenty stiahne a prehrá za teba. Je to platená služba. Odporúčame ho, lebo spoľahlivo ukáže, čo je už pripravené (cached) a prehrá sa hneď.", "odporúčané"], realdebrid: ["Real-Debrid", "Real-Debrid torrenty stiahne a prehrá za teba. Je to platená služba."], p2p: ["P2P", "Bez platenej služby. Stremio sťahuje priamo od ľudí a tí vidia tvoju IP adresu."] },
     hours: (n) => `Každých ${n} hodín`, home: "Úvod a Discover", discover: "Len Discover",
     imported: "Nastavenia zo súboru sú na stránke. Skontroluj ich a ulož.", notOurs: "Toto nie je súbor s nastaveniami Coconutu.", importFailed: "Súbor sa nepodarilo načítať, nič sa nezmenilo.", keysFailed: "Kľúče sa nepodarilo získať, súbor sa neuložil.", keysNone: "Žiadne kľúče ani prihlásenie ešte nie sú uložené, súbor je bez nich.",
-    check: { hint: "Podrž a skontroluje sa nová verzia", asking: "Pýtam sa GitHubu…", found: (v) => `Je tu nová verzia ${v}.`, none: "Máš najnovšiu verziu.", failed: "GitHub teraz neodpovedá. Skús to neskôr." },
+    check: { hint: "Podrž a skontroluje sa nová verzia", none: "Je najnovšia ✓", failed: "GitHub neodpovedá" },
     beta: { found: (v) => `Je tu verzia ${v}. Nainštaluješ ju hore na stránke.`, none: "Novšia beta teraz nie je.", failed: "Nepodarilo sa to zmeniť." },
     update: { sure: "Neuložené zmeny na tejto stránke sa stratia. Pokračovať?", loading: "Sťahuje sa nová verzia…", restart: "Coconut sa spúšťa znova…", busy: "Aktualizácia už beží.", none: "Novšia verzia už nie je. Obnov stránku.",
       write: "Coconut nemôže zapisovať do svojho priečinka. Stiahni si novú verziu z GitHubu.", download: "Novú verziu sa nepodarilo stiahnuť. Skús to neskôr.", sum: "Stiahnutý súbor je poškodený, nič sa nezmenilo. Skús to znova.",
@@ -33,7 +33,7 @@ const texts = {
     service: { torbox: ["TorBox", "TorBox downloads the torrents and plays them for you. It is a paid service. Recommended, because it reliably shows what is ready (cached) and plays at once.", "recommended"], realdebrid: ["Real-Debrid", "Real-Debrid downloads the torrents and plays them for you. It is a paid service."], p2p: ["P2P", "No paid service. Stremio downloads straight from people and they see your IP address."] },
     hours: (n) => `Every ${n} hours`, home: "Home and Discover", discover: "Only Discover",
     imported: "The settings from the file are on the page. Check them and save.", notOurs: "This is not a file with Coconut settings.", importFailed: "The file could not be read, nothing was changed.", keysFailed: "The keys could not be read, the file was not saved.", keysNone: "No keys or login are saved yet, the file is without them.",
-    check: { hint: "Hold to check for a new version", asking: "Asking GitHub…", found: (v) => `Version ${v} is here.`, none: "You have the newest version.", failed: "GitHub is not answering now. Try again later." },
+    check: { hint: "Hold to check for a new version", none: "Up to date ✓", failed: "No answer" },
     beta: { found: (v) => `Version ${v} is here. Install it at the top of the page.`, none: "There is no newer beta now.", failed: "It could not be changed." },
     update: { sure: "Unsaved changes on this page will be lost. Continue?", loading: "Downloading the new version…", restart: "Coconut is starting again…", busy: "An update is already running.", none: "There is no newer version any more. Reload the page.",
       write: "Coconut cannot write to its own folder. Download the new version from GitHub.", download: "The new version could not be downloaded. Try again later.", sum: "The downloaded file is damaged, nothing was changed. Try again.",
@@ -465,17 +465,24 @@ const hold = () => {
   $("update").classList.add("holding");
   holding = setTimeout(checkNow, holdTime);
 };
+let telling = 0;
+const tell = (words) => { // for a moment, in the place of the version
+  clearTimeout(telling);
+  $("checked").textContent = words;
+  $("update").classList.toggle("told", !!words);
+  if (words) telling = setTimeout(tell, 2500, "");
+};
 async function checkNow() {
   held = true;
   $("update").classList.replace("holding", "checking");
-  $("updateStatus").textContent = t().check.asking;
+  tell("");
   try {
     const [r] = await Promise.all([fetch("/api/update/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }), new Promise((next) => setTimeout(next, 600))]); // long enough to be seen
     if (!r.ok) throw r.status;
     const got = await r.json();
     showVersion(got);
-    $("updateStatus").textContent = got.version ? t().check.found(got.version) : t().check.none;
-  } catch { $("updateStatus").textContent = t().check.failed; }
+    if (!got.version) tell(t().check.none); // a new version is written in the button by itself
+  } catch { tell(t().check.failed); }
   $("update").classList.remove("checking");
 }
 $("update").addEventListener("pointerdown", (e) => { if (e.button === 0) hold(); });
@@ -504,7 +511,10 @@ $("beta").addEventListener("change", async () => {
 
 $("updateNow").onclick = async () => {
   if (dirty && !confirm(t().update.sure)) return;
-  const say = (key) => { $("updateStatus").textContent = t().update[key] || t().update.any; };
+  const say = (key) => {
+    $("updateStatus").textContent = t().update[key] || t().update.any;
+    $("updateStatus").classList.toggle("error", !["loading", "restart"].includes(key));
+  };
   $("updateNow").disabled = true;
   say("loading");
   try {
