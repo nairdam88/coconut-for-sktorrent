@@ -67,6 +67,16 @@ func (c *Cache[T]) Get(ctx context.Context, key string, limit time.Duration, fn 
 	}
 }
 
+// Set puts a result in, in the place of an older one.
+func (c *Cache[T]) Set(key string, value T, ttl time.Duration) {
+	e := &entry[T]{done: make(chan struct{}), value: value, expires: time.Now().Add(ttl)}
+	close(e.done)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.trim()
+	c.items[key] = e
+}
+
 // Known is a result that is already here. It never asks.
 func (c *Cache[T]) Known(key string) (value T, ok bool) {
 	c.mu.Lock()

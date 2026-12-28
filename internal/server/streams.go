@@ -39,8 +39,9 @@ type app struct {
 	update     *fetch.Cache[string]
 	updating   atomic.Bool
 	beta       betaSwitch
-	program    string // the file an update replaces
-	restart    func() // starts it again
+	checked    atomic.Int64 // when the owner last asked GitHub by hand
+	program    string       // the file an update replaces
+	restart    func()       // starts it again
 	tls        *homeTLS
 	live       *live.Videos
 	shelf      *catalog.Shelf

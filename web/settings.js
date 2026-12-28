@@ -14,6 +14,7 @@ const texts = {
     service: { torbox: ["TorBox", "TorBox torrenty stiahne a prehrá za teba. Je to platená služba. Odporúčame ho, lebo spoľahlivo ukáže, čo je už pripravené (cached) a prehrá sa hneď.", "odporúčané"], realdebrid: ["Real-Debrid", "Real-Debrid torrenty stiahne a prehrá za teba. Je to platená služba."], p2p: ["P2P", "Bez platenej služby. Stremio sťahuje priamo od ľudí a tí vidia tvoju IP adresu."] },
     hours: (n) => `Každých ${n} hodín`, home: "Úvod a Discover", discover: "Len Discover",
     imported: "Nastavenia zo súboru sú na stránke. Skontroluj ich a ulož.", notOurs: "Toto nie je súbor s nastaveniami Coconutu.", importFailed: "Súbor sa nepodarilo načítať, nič sa nezmenilo.", keysFailed: "Kľúče sa nepodarilo získať, súbor sa neuložil.", keysNone: "Žiadne kľúče ani prihlásenie ešte nie sú uložené, súbor je bez nich.",
+    check: { hint: "Podrž a skontroluje sa nová verzia", asking: "Pýtam sa GitHubu…", found: (v) => `Je tu nová verzia ${v}.`, none: "Máš najnovšiu verziu.", failed: "GitHub teraz neodpovedá. Skús to neskôr." },
     beta: { found: (v) => `Je tu verzia ${v}. Nainštaluješ ju hore na stránke.`, none: "Novšia beta teraz nie je.", failed: "Nepodarilo sa to zmeniť." },
     update: { sure: "Neuložené zmeny na tejto stránke sa stratia. Pokračovať?", loading: "Sťahuje sa nová verzia…", restart: "Coconut sa spúšťa znova…", busy: "Aktualizácia už beží.", none: "Novšia verzia už nie je. Obnov stránku.",
       write: "Coconut nemôže zapisovať do svojho priečinka. Stiahni si novú verziu z GitHubu.", download: "Novú verziu sa nepodarilo stiahnuť. Skús to neskôr.", sum: "Stiahnutý súbor je poškodený, nič sa nezmenilo. Skús to znova.",
@@ -32,6 +33,7 @@ const texts = {
     service: { torbox: ["TorBox", "TorBox downloads the torrents and plays them for you. It is a paid service. Recommended, because it reliably shows what is ready (cached) and plays at once.", "recommended"], realdebrid: ["Real-Debrid", "Real-Debrid downloads the torrents and plays them for you. It is a paid service."], p2p: ["P2P", "No paid service. Stremio downloads straight from people and they see your IP address."] },
     hours: (n) => `Every ${n} hours`, home: "Home and Discover", discover: "Only Discover",
     imported: "The settings from the file are on the page. Check them and save.", notOurs: "This is not a file with Coconut settings.", importFailed: "The file could not be read, nothing was changed.", keysFailed: "The keys could not be read, the file was not saved.", keysNone: "No keys or login are saved yet, the file is without them.",
+    check: { hint: "Hold to check for a new version", asking: "Asking GitHub…", found: (v) => `Version ${v} is here.`, none: "You have the newest version.", failed: "GitHub is not answering now. Try again later." },
     beta: { found: (v) => `Version ${v} is here. Install it at the top of the page.`, none: "There is no newer beta now.", failed: "It could not be changed." },
     update: { sure: "Unsaved changes on this page will be lost. Continue?", loading: "Downloading the new version…", restart: "Coconut is starting again…", busy: "An update is already running.", none: "There is no newer version any more. Reload the page.",
       write: "Coconut cannot write to its own folder. Download the new version from GitHub.", download: "The new version could not be downloaded. Try again later.", sum: "The downloaded file is damaged, nothing was changed. Try again.",
@@ -228,6 +230,7 @@ function draw() {
   const lang = options.page;
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-en]").forEach((e) => { e.textContent = e.dataset[lang]; });
+  $("update").title = t().check.hint;
   document.querySelectorAll("[data-ph-en]").forEach((e) => { e.placeholder = lang === "en" ? e.dataset.phEn : e.dataset.phSk; });
   document.querySelectorAll("[data-page]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.page === lang));
   switches.forEach((k) => { $(k).checked = options[k]; });
@@ -450,6 +453,38 @@ const showVersion = ({ mine, version, current, beta }) => {
   $("beta").checked = !!beta;
 };
 fetch("/api/update").then((r) => r.json()).then(showVersion).catch(() => {});
+
+// A click opens the release on GitHub. Holding the button (or the space key) for a second asks GitHub for a new version.
+const holdTime = 1000;
+let holding = 0, held = false;
+const letGo = () => { clearTimeout(holding); $("update").classList.remove("holding"); setTimeout(() => { held = false; }); }; // the click comes right after
+const hold = () => {
+  if ($("tests").hidden || $("update").classList.contains("checking") || $("updateNow").disabled) return; // the check is turned off, or something runs
+  held = false;
+  clearTimeout(holding);
+  $("update").classList.add("holding");
+  holding = setTimeout(checkNow, holdTime);
+};
+async function checkNow() {
+  held = true;
+  $("update").classList.replace("holding", "checking");
+  $("updateStatus").textContent = t().check.asking;
+  try {
+    const [r] = await Promise.all([fetch("/api/update/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }), new Promise((next) => setTimeout(next, 600))]); // long enough to be seen
+    if (!r.ok) throw r.status;
+    const got = await r.json();
+    showVersion(got);
+    $("updateStatus").textContent = got.version ? t().check.found(got.version) : t().check.none;
+  } catch { $("updateStatus").textContent = t().check.failed; }
+  $("update").classList.remove("checking");
+}
+$("update").addEventListener("pointerdown", (e) => { if (e.button === 0) hold(); });
+for (const kind of ["pointerup", "pointerleave", "pointercancel"]) $("update").addEventListener(kind, letGo);
+$("update").addEventListener("click", (e) => { if (held) e.preventDefault(); });
+$("update").addEventListener("contextmenu", (e) => { if (held || $("update").classList.contains("holding")) e.preventDefault(); }); // a phone opens it on a long press
+$("update").addEventListener("keydown", (e) => { if (e.key === " ") { e.preventDefault(); if (!e.repeat) hold(); } });
+$("update").addEventListener("keyup", (e) => { if (e.key === " ") letGo(); });
+$("update").addEventListener("blur", letGo);
 
 // It belongs to the server, so it is not a part of the settings that wait for Save.
 for (const kind of ["input", "change"]) $("beta").addEventListener(kind, (e) => e.stopPropagation());

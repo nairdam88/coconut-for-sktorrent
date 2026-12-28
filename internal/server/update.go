@@ -18,7 +18,8 @@ import (
 	"coconut/internal/text"
 )
 
-// Is there a newer Coconut? GitHub is asked only when somebody opens the settings page, at most every 12 hours.
+// Is there a newer Coconut? GitHub is asked only when somebody opens the settings page, at most every 12 hours,
+// or when the owner holds the version button there.
 // Nothing is downloaded until the owner presses "Update now". UPDATE_CHECK=0 turns both off.
 // The owner can also ask for test versions, such as v0.2.0-beta.1. On GitHub they are pre-releases, which "latest" never gives.
 
@@ -47,33 +48,80 @@ func newer(a, b string) bool {
 	return text.Atoi(x[4]) > text.Atoi(y[4])
 }
 
-func (a *app) latest(ctx context.Context) string {
-	address := latestURL
+const latestTime = 12 * time.Hour
+
+// releases is the address to ask: only finished versions, or test versions too.
+func (a *app) releases() string {
 	if a.beta.on() {
-		address = allURL
+		return allURL
 	}
+	return latestURL
+}
+
+func (a *app) latest(ctx context.Context) string {
+	address := a.releases()
 	v, _ := a.update.Get(ctx, address, 10*time.Second, func(ctx context.Context) (string, time.Duration, error) {
-		b, _, err := a.web.Send(ctx, "GET", address, map[string]string{"Accept": "application/vnd.github+json"}, nil)
-		type release struct {
-			Tag   string `json:"tag_name"`
-			Draft bool
-		}
-		if address == latestURL { // one release, the other address gives a list
-			b = slices.Concat([]byte("["), b, []byte("]"))
-		}
-		var list []release
-		if err != nil || json.Unmarshal(b, &list) != nil {
+		v, err := a.newest(ctx, address)
+		if err != nil {
 			return "", time.Hour, nil // no internet or no answer: nobody has to know, later again
 		}
-		best := ""
-		for _, x := range list {
-			if !x.Draft && versionRe.MatchString(x.Tag) && (best == "" || newer(x.Tag, best)) {
-				best = x.Tag
-			}
-		}
-		return best, 12 * time.Hour, nil
+		return v, latestTime, nil
 	})
 	return v
+}
+
+// newest asks GitHub.
+func (a *app) newest(ctx context.Context, address string) (string, error) {
+	b, _, err := a.web.Send(ctx, "GET", address, map[string]string{"Accept": "application/vnd.github+json"}, nil)
+	if err != nil {
+		return "", err
+	}
+	if address == latestURL { // one release, the other address gives a list
+		b = slices.Concat([]byte("["), b, []byte("]"))
+	}
+	var list []struct {
+		Tag   string `json:"tag_name"`
+		Draft bool
+	}
+	if err := json.Unmarshal(b, &list); err != nil {
+		return "", err
+	}
+	best := ""
+	for _, x := range list {
+		if !x.Draft && versionRe.MatchString(x.Tag) && (best == "" || newer(x.Tag, best)) {
+			best = x.Tag
+		}
+	}
+	return best, nil
+}
+
+const checkGap = 10 * time.Second
+
+// checkNow asks GitHub at once, when the owner at home holds the version button. What was known stays when GitHub does not answer.
+func (a *app) checkNow(w http.ResponseWriter, r *http.Request) {
+	var in struct{}
+	if !fromHome(r) || build.Version == "0.0.0" || os.Getenv("UPDATE_CHECK") == "0" {
+		http.NotFound(w, r)
+		return
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	last, now := a.checked.Load(), time.Now().UnixMilli()
+	if now-last >= checkGap.Milliseconds() && a.checked.CompareAndSwap(last, now) { // GitHub allows 60 questions an hour
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		defer cancel()
+		address := a.releases()
+		v, err := a.newest(ctx, address)
+		if err != nil {
+			a.checked.Store(0) // it can be tried again at once
+			log.Printf("asking GitHub for a new version: %v", err)
+			reply(w, http.StatusBadGateway, map[string]string{"error": "github"})
+			return
+		}
+		a.update.Set(address, v, latestTime)
+	}
+	a.updateRoute(w, r)
 }
 
 // betaSwitch is whether the owner wants test versions. It belongs to the server, not to one link: a file that is there or not.

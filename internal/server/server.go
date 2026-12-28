@@ -61,6 +61,7 @@ func (a *app) handler() http.Handler {
 	mux.HandleFunc("GET /api/update", a.updateRoute)
 	mux.HandleFunc("POST /api/update", a.updateNow)
 	mux.HandleFunc("POST /api/beta", a.setBeta)
+	mux.HandleFunc("POST /api/update/check", a.checkNow)
 	mux.HandleFunc("GET /api/settings/{token}", a.getSettings)
 	mux.HandleFunc("POST /api/settings", a.saveSettings)
 	mux.HandleFunc("POST /api/preview", a.preview)

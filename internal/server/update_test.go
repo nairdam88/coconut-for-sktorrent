@@ -135,3 +135,32 @@ func TestTestVersions(t *testing.T) {
 		testkit.Want(t, out, usual)
 	}
 }
+
+func TestCheckNow(t *testing.T) {
+	old := build.Version
+	defer func() { build.Version = old }()
+	build.Version = "0.1.10"
+	tag, status, asked := "v0.1.10", 200, 0
+	x := startOn(t, &fakenet.World{}, fakenet.Trip(func(r *http.Request) (*http.Response, error) {
+		asked++
+		return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"tag_name":"` + tag + `"}`)), Request: r}, nil
+	}))
+	check := func() string { return fmt.Sprint(x.post("/api/update/check", "{}")) }
+	x.json("/api/update")
+	tag = "v0.2.0"
+	testkit.Want(t, x.json("/api/update"), "map[beta:false current:true mine:0.1.10]") // remembered for 12 hours
+	status = 500
+	testkit.Want(t, check(), "502 map[error:github]")
+	testkit.Want(t, x.json("/api/update"), "map[beta:false current:true mine:0.1.10]") // still known
+	status = 200
+	testkit.Want(t, check(), "200 map[beta:false mine:0.1.10 version:0.2.0]")
+	testkit.Want(t, x.json("/api/update"), "map[beta:false mine:0.1.10 version:0.2.0]")
+	before := asked
+	testkit.Want(t, check(), "200 map[beta:false mine:0.1.10 version:0.2.0]") // too soon, nobody is asked
+	testkit.Want(t, asked, before)
+	r, _ := http.NewRequest("POST", x.url+"/api/update/check", strings.NewReader("{}"))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("X-Forwarded-For", "8.8.8.8") // from the internet
+	res, _ := http.DefaultClient.Do(r)
+	testkit.Want(t, res.StatusCode, 404)
+}
