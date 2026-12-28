@@ -21,7 +21,9 @@ const (
 )
 
 func (a *app) p2pStreams(ctx context.Context, set settings.Settings, r titles.Request, t titles.Title, list []offer) ([]Stream, []journal.Step) {
-	pack := func(o offer) bool { return r.Series && torrent.EpisodesInName(o.Name) != 1 }
+	pack := func(o offer) bool {
+		return r.Series && torrent.EpisodesInName(o.Name) != 1 || !r.Series && len(torrent.OneFilm(t.Names)) > 0 && r.Only == nil && torrent.IsFilmPack(o.Name)
+	}
 	wanted := []int{} // packs first, without their file they cannot be shown
 	for _, packs := range []bool{true, false} {
 		for i, o := range list {
@@ -61,7 +63,9 @@ func (a *app) p2pStreams(ctx context.Context, set settings.Settings, r titles.Re
 		f := files[i]
 		if f != nil {
 			c := newClick(set, r, o.Hash, o.Name)
-			c.Titles = t.Names
+			if r.Series || r.Only == nil {
+				c.Titles, c.Year = t.Names, t.Year
+			}
 			file := c.Pick(f.Files, f.Name)
 			if file == nil {
 				without = append(without, o.Name)

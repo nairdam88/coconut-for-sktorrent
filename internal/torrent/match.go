@@ -12,7 +12,8 @@ import (
 
 var (
 	otherSeason = []*regexp.Regexp{
-		regexp.MustCompile(`\b(\d+)\.\s*serie`),
+		regexp.MustCompile(`\b(\d+)\.\s*seri[ae]`),
+		regexp.MustCompile(`\b(\d{1,2})\s+seri[ae]\b(?:\s*[^\s\d]|\s*$)`), // "1 serie", but not "Show 24 serie 3"
 		regexp.MustCompile(`\bseason\s+(\d+)\b`),
 		regexp.MustCompile(`\bs(\d{1,2})[._-]?e\d{1,3}\b`),
 		regexp.MustCompile(`\b(\d{1,2})x\d{1,3}\b`),
@@ -21,12 +22,15 @@ var (
 	manySeasons = []*regexp.Regexp{
 		regexp.MustCompile(`\bs(\d{1,2})\s*-\s*s?(\d{1,2})\b`),
 		regexp.MustCompile(`\bseasons?\s*(\d{1,2})\s*-\s*(\d{1,2})\b`),
-		regexp.MustCompile(`\b(\d{1,2})\.?\s*-\s*(\d{1,2})\.?\s*serie\b`),
+		regexp.MustCompile(`\b(\d{1,2})\.?\s*-\s*(\d{1,2})\.?\s*seri[ae]\b`),
 		regexp.MustCompile(`\bseri[ae]\s*(\d{1,2})\s*-\s*(\d{1,2})\b`),
 	}
 	eRange    = regexp.MustCompile(`e(\d{1,3})\s*-\s*e?(\d{1,3})\b`)
-	partRange = regexp.MustCompile(`(?:dily?|parts?|epizody?|eps?|ep)[._\s]*(\d{1,3})\s*-\s*(\d{1,3})\b`)
-	packWord  = regexp.MustCompile(`\b(?:pack|komplet|complete|vol|volume|part|cast|1\.\s*-\s*\d{1,2}\.)(?:\W|$)`)
+	partRange = regexp.MustCompile(`(?:dily?|parts?|cast[i]?|epizody?|eps?|ep)[._\s]*(\d{1,3})\s*-\s*(\d{1,3})\b`)
+	castRange = regexp.MustCompile(`\b(\d{1,3})\.?\s*(?:-|,|\+|&|\ba\b)\s*(\d{1,3})\.?\s*cast[i]?\b`)
+	// "Part 2" is an episode only without a subtitle: "South Park: The Streaming Wars, Part 2" is a film.
+	onePart  = regexp.MustCompile(`^[^:]*\b(?:part|cast)[._\s]*(\d{1,3})\b`)
+	packWord = regexp.MustCompile(`\b(?:pack|komplet|complete|vol|volume|1\.\s*-\s*\d{1,2}\.)(?:\W|$)`)
 )
 
 // EpisodeMatcher answers for one wanted episode; its patterns are built once per search.
@@ -41,7 +45,7 @@ func NewEpisodeMatcher(s, e int) *EpisodeMatcher {
 		inSeason:    regexp.MustCompile(fmt.Sprintf(`s%02d[._-]?e(\d{1,3})\b`, s)),
 		inSeasonX:   regexp.MustCompile(fmt.Sprintf(`\b0?%dx(\d{1,3})\b`, s)),
 		spoken:      regexp.MustCompile(fmt.Sprintf(`\b0*%d[._\s-]*(?:epizoda|diel|cast)\b`, e)),
-		wholeSeason: regexp.MustCompile(fmt.Sprintf(`\b%d\.\s*serie\b|\bseri[ae]\s*%d\b|\bseason\s*0?%d\b|\bs%02d\b`, s, s, s, s)),
+		wholeSeason: regexp.MustCompile(fmt.Sprintf(`\b0?%d(?:\.\s*|\s+)seri[ae]\b|\bseri[ae]\s*%d\b|\bseason\s*0?%d\b|\bs%02d\b`, s, s, s, s)),
 	}
 }
 
@@ -85,7 +89,10 @@ func (m *EpisodeMatcher) Match(name string) bool {
 			return er
 		}
 	}
-	return er || m.spoken.MatchString(t) || inRange(partRange.FindStringSubmatch(t), m.e) || m.wholeSeason.MatchString(t) || packWord.MatchString(t)
+	if g := onePart.FindStringSubmatch(t); g != nil && m.s == 1 && text.Atoi(g[1]) == m.e {
+		return true
+	}
+	return er || m.spoken.MatchString(t) || inRange(castRange.FindStringSubmatch(t), m.e) || inRange(partRange.FindStringSubmatch(t), m.e) || m.wholeSeason.MatchString(t) || packWord.MatchString(t)
 }
 
 // TitleWords are the forms of the names that a torrent name must contain.
@@ -204,10 +211,11 @@ func LanguageFits(chosen, langs []string) bool {
 	return len(chosen) == 0 || text.Contains(chosen, "multi") && len(langs) > 1
 }
 
-// EpisodeSize guesses the size of one episode inside a pack.
+// EpisodeSize guesses the size of one episode or film inside a pack.
 func EpisodeSize(r Result, series bool, counts map[int]int) (size int64, guess bool) {
 	if !series {
-		return r.Size, false
+		n := max(FilmsInName(r.Name), 1)
+		return r.Size / int64(n), n > 1
 	}
 	n := EpisodesInName(r.Name)
 	if n == 0 {

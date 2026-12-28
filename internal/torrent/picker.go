@@ -256,11 +256,6 @@ func hasEpisode(marks []mark, s, e int, exact bool) bool {
 	return false
 }
 
-// PickMovie returns the biggest video that is not a sample.
-func PickMovie(files []File) *File {
-	return biggest(Videos(files, nil))
-}
-
 func Videos(files []File, torrent *span) []*fileInfo {
 	var all, clean []*fileInfo
 	for i := range files {

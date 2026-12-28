@@ -8,7 +8,7 @@ Vychádza z addonu [Cz-SkTorrent-Stremio-Addon](https://github.com/ZASAonSK/Cz-S
 - **Výsledky už od tretieho písmena.** V hľadaní Stremia a Nuvia vidíš filmy a seriály zo SKTorrentu, už kým píšeš. Píš pokojne aj pomaly ovládačom na TV, limit hľadaní ti to neminie. Zapni „Výsledky v hľadaní Stremia“.
 - **Otvoriť podľa ID.** Addon nevie nájsť tvoj torrent? Do hľadania napíš `skt-` a ID torrentu, alebo vlož celú adresu zo SKTorrentu. Otvorí sa presne ten. Najprv zapni „Výsledky v hľadaní Stremia“.
 - **Nájde aj lokálne veci.** Hľadá podľa ČSFD a podľa slovenských, českých a anglických názvov. Netreba žiadne API kľúče.
-- **Správna epizóda z balíka.** Keď si nie je istý, radšej neprehrá nič ako zlú epizódu.
+- **Správna epizóda z balíka.** Keď si nie je istý, radšej neprehrá nič ako zlú epizódu. Rovnako vyberie správny film z balíka ako „Matrix 1-3“.
 - **Torrent ešte nie je v TorBoxe?** Začne ho sťahovať a vo videu ukáže, koľko je hotovo a koľko ešte zostáva.
 - **Zoznamy na domovskej obrazovke.** Nové, populárne a najsťahovanejšie filmy, seriály a dokumenty, k tomu rozprávky a šport.
 - **Filtre a zoradenie.** Jazyk, kvalita, veľkosť, seederi, slová, ktoré nechceš vidieť.

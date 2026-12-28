@@ -103,7 +103,9 @@ func (a *app) offers(ctx context.Context, set settings.Settings, r titles.Reques
 	list := make([]offer, len(got.Items))
 	for i, x := range got.Items {
 		o := offer{Result: x, quality: torrent.Quality(x.Name), ready: ready[x.Hash], refused: set.Service == "realdebrid" && !ready[x.Hash] && debrid.OftenRefused.MatchString(x.Name)}
-		o.size, o.guess = torrent.EpisodeSize(x, r.Series, title.Counts)
+		if o.size = x.Size; r.Series || len(torrent.OneFilm(title.Names)) > 0 { // otherwise a whole pack is opened
+			o.size, o.guess = torrent.EpisodeSize(x, r.Series, title.Counts)
+		}
 		list[i] = o
 	}
 	if set.Service == "p2p" { // nothing is ever ready there
@@ -296,7 +298,7 @@ func (a *app) streams(ctx context.Context, base, token string, set settings.Sett
 		return []Stream{}
 	}
 	if len(out) == 0 && !set.Account.OK() {
-		return note(set.Options, base, token, "Našli sa len balíky epizód.\nPri P2P sa pre ne prihlás na SKTorrent.", "Only packs of episodes were found.\nWith P2P they need an SKTorrent login.")
+		return note(set.Options, base, token, "Našli sa len balíky.\nPri P2P sa pre ne prihlás na SKTorrent.", "Only packs were found.\nWith P2P they need an SKTorrent login.")
 	}
 	return out
 }

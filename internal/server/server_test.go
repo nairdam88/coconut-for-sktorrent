@@ -57,7 +57,11 @@ func (t tester) profile(change func(*settings.Settings)) string {
 
 func (t tester) streams(token, id string) []Stream {
 	t.Helper()
-	res, err := http.Get(t.url + "/u/" + token + "/stream/series/" + url.PathEscape(id) + ".json")
+	kind := "series"
+	if id == "tt1" { // without an episode it is a film
+		kind = "movie"
+	}
+	res, err := http.Get(t.url + "/u/" + token + "/stream/" + kind + "/" + url.PathEscape(id) + ".json")
 	testkit.Want(t.T, err, nil)
 	defer res.Body.Close()
 	var out struct{ Streams []Stream }
@@ -155,6 +159,17 @@ func TestFullTorBoxQueues(t *testing.T) {
 func TestWrongEpisodeNeverPlays(t *testing.T) {
 	x := start(t, &fakenet.World{Shared: map[string]bool{testkit.Hash("a"): true}, Torrents: []torrent.Result{{Hash: testkit.Hash("a"), Name: "Farma S18 komplet"}}})
 	testkit.Want(t, x.open(x.streams(x.profile(nil), "tt1:18:7")[0].URL), "404 ")
+}
+
+func TestFilmFromPackPlays(t *testing.T) {
+	play := func(files ...string) string {
+		x := start(t, &fakenet.World{Shared: map[string]bool{testkit.Hash("a"): true}, Holds: files, Torrents: []torrent.Result{{Hash: testkit.Hash("a"), Name: "Farma 1-3 (2008-2012)(SK)", Category: "Filmy"}}})
+		list := x.streams(x.profile(nil), "tt1")
+		testkit.Want(t, strings.Contains(list[0].Title, "~683 MB (🧩 2.0 GB)"), true)
+		return x.open(list[0].URL)
+	}
+	testkit.Want(t, play("Farma 3 (2012).mkv", "Farma 1 (2008).mkv", "Farma 2 (2010).mkv"), "302 https://cdn.test/1")
+	testkit.Want(t, play("Farma 3 (2012).mkv", "Farma 2 (2010).mkv"), "404 ") // better nothing than another film
 }
 
 func TestLongShowIsAskedExactly(t *testing.T) {

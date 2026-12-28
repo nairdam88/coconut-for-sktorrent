@@ -96,7 +96,7 @@ func TestPickEdgeCases(t *testing.T) {
 
 	f := PickEpisode([]File{{Path: "sample-S01E01.mkv", Size: 9}, {Path: "S01E01.mkv", Size: 1}}, nil, 1, 1)
 	testkit.Want(t, f.Path, "S01E01.mkv")
-	testkit.Want(t, PickMovie([]File{{Path: "bonus.mkv", Size: 1}, {Path: "film.mkv", Size: 9}, {Path: "film-sample.mkv", Size: 50}, {Path: "x.iso", Size: 99}}).Path, "film.mkv")
+	testkit.Want(t, PickFilm([]File{{Path: "bonus.mkv", Size: 1}, {Path: "film.mkv", Size: 9}, {Path: "film-sample.mkv", Size: 50}, {Path: "x.iso", Size: 99}}, Film{}).Path, "film.mkv")
 }
 
 func TestSeasonsIn(t *testing.T) {

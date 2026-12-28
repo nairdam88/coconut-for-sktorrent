@@ -33,6 +33,10 @@ func TestQualityFromMediaInfo(t *testing.T) {
 		"Original width : 640 pixels<br />\r\nWidth : 1 920 pixels<br />\r\nHeight : 1 080 pixels<br />": torrent.HD1080,
 		"Width : 640 pixels<br />":   torrent.UnknownQuality,
 		"Bandwidth : 9 pixels<br />": torrent.UnknownQuality,
+		"\nŠírka \u00a0 \u00a0: 1 920 pixelov<br />\nVýška \u00a0 \u00a0: 796 pixelov<br />":                                         torrent.HD1080, // as on the page of Matrix 1-3
+		"\nŠířka : 1 280 pixelů<br />\nVýška : 536 pixelů<br />":                                                                     torrent.HD720,
+		"\nWidth \u00a0: 3 840 pixels<br />\nHeight \u00a0: 1 600 pixels<br />":                                                      torrent.UHD4K,
+		`<div id="files"><table><tr><td>Film.2003.1080p.mkv</td><td>4.3 GB</td></tr><tr><td>Film.nfo</td><td>1 KB</td></tr></table>`: torrent.HD1080,
 	} {
 		d := parseDetails([]byte(fakenet.DetailsPage("Film<br />\r\nVideo<br />\r\n" + info)))
 		testkit.Want(t, fmt.Sprint(info, d.Quality), fmt.Sprint(info, want))

@@ -25,7 +25,7 @@ type Service interface {
 }
 
 var (
-	ErrNoFile  = errors.New("this torrent does not hold the wanted episode")
+	ErrNoFile  = errors.New("this torrent does not hold the wanted film or episode")
 	ErrRefused = errors.New("the service refuses this torrent")
 )
 
@@ -36,7 +36,8 @@ type Click struct {
 	Season, Episode int
 	Account         sktorrent.Account
 	Key             string
-	Titles          []string // names of the show, for torrents that hold more shows
+	Titles          []string // names of the show or film, for torrents that hold more of them
+	Year            int      // of the film
 	Private         bool     // keep the user's own tracker in the file
 }
 
@@ -44,7 +45,7 @@ func (c Click) Pick(files []torrent.File, names ...string) *torrent.File {
 	if c.Series {
 		return torrent.PickEpisode(files, c.Titles, c.Season, c.Episode, append([]string{c.Name}, names...)...)
 	}
-	return torrent.PickMovie(files)
+	return torrent.PickFilm(files, torrent.Film{Titles: c.Titles, Year: c.Year}, append([]string{c.Name}, names...)...)
 }
 
 // torrentFile is the .torrent for a service, without the user's code unless they want it there. nil when there is none.

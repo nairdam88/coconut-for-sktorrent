@@ -195,10 +195,11 @@ func (a *app) playRoute(w http.ResponseWriter, r *http.Request) {
 	}
 	// A player asks for the same video several times; the service is asked only once.
 	c := newClick(set, req, hash, r.URL.Query().Get("n"))
-	to, err := a.clicks.Get(r.Context(), token+"|"+c.Key+"|"+playPath(req, hash), 45*time.Second, func(ctx context.Context) (string, time.Duration, error) {
-		if req.Series && req.ID != "" {
+	asked := strings.Join([]string{token, c.Key, playPath(req, hash), req.ID}, "|") // with the ID, a pack holds more films
+	to, err := a.clicks.Get(r.Context(), asked, 45*time.Second, func(ctx context.Context) (string, time.Duration, error) {
+		if req.ID != "" && (req.Series || req.Only == nil) {
 			if t, err := a.titles.Of(ctx, req); err == nil { // known from the list, so it costs nothing
-				c.Titles = t.Names
+				c.Titles, c.Year = t.Names, t.Year
 			}
 		}
 		to, err := service.Play(ctx, c)
@@ -227,7 +228,7 @@ func (a *app) playRoute(w http.ResponseWriter, r *http.Request) {
 	})
 	switch {
 	case errors.Is(err, debrid.ErrNoFile):
-		http.Error(w, "V torrente sa nenašla táto epizóda. This torrent does not hold the episode.", http.StatusNotFound)
+		http.Error(w, "V torrente sa s istotou nenašiel tento film alebo epizóda. This torrent does not certainly hold this film or episode.", http.StatusNotFound)
 		return
 	case errors.Is(err, debrid.ErrRefused):
 		http.Error(w, service.Name()+" tento torrent odmieta, vyber iný. "+service.Name()+" refuses this torrent, pick another one.", http.StatusBadGateway)

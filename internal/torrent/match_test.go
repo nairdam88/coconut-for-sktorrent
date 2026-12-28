@@ -60,6 +60,22 @@ func TestEpisodeMatch(t *testing.T) {
 		{"Relácia 5. epizóda", 1, 5, true},
 		{"Relácia 5. časť", 1, 5, true},
 		{"Farma S18E01-1080p", 18, 5, false},
+		{"VisionQuest 1 série (2026)", 1, 8, true},
+		{"VisionQuest 1 série (2026)", 2, 8, false},
+		{"Relácia 6. séria (SK)", 6, 3, true},
+		{"Relácia 06. séria (SK)", 6, 3, true},
+		{"Relácia 06. séria (SK)", 5, 3, false},
+		{"Relácia 16. séria (SK)", 6, 3, false},
+		{"Relácia 1. - 4. séria", 3, 1, true},
+		{"Relácia 1. - 4. séria", 5, 1, false},
+		{"Show 24 serie 3", 3, 1, true},
+		{"South Park: The Streaming Wars, Part 2 (2022)", 25, 2, false},
+		{"South Park: The Streaming Wars, Part 2 (2022)", 1, 2, false},
+		{"Relácia Časť 2 (2022)", 3, 5, false},
+		{"Relácia Časť 2 (2022)", 1, 2, true},
+		{"Relácia Časť 2 (2022)", 1, 1, false},
+		{"Relácia 1. a 2. časť", 1, 1, true},
+		{"Relácia časti 1-3", 1, 2, true},
 	} {
 		if got := NewEpisodeMatcher(c.s, c.e).Match(c.name); got != c.ok {
 			t.Errorf("%s for S%dE%d: got %v", c.name, c.s, c.e, got)

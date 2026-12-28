@@ -29,8 +29,9 @@ type World struct {
 	Shared   map[string]bool
 	Mine     []map[string]any
 	Queue    []map[string]any
-	Full     bool   // TorBox has no free slot
-	Wiki     string // the Wikidata item
+	Holds    []string // the files of a torrent, usually two episodes of Farma
+	Full     bool     // TorBox has no free slot
+	Wiki     string   // the Wikidata item
 	WikiDown bool
 	Sparql   string // answer of the query service, empty = out of order
 	WikiBusy int    // so many answers only say that the search is busy
@@ -224,6 +225,9 @@ func (w *World) RoundTrip(r *http.Request) (*http.Response, error) {
 			break
 		}
 		x := map[string]any{"id": 5, "hash": hash, "name": "pack", "cached": w.Shared[hash], "eta": 500, "size": 100, "files": files("Farma/S18E01.mkv", "Farma/S18E02.mkv")}
+		if w.Holds != nil {
+			x["files"] = files(w.Holds...)
+		}
 		w.Mine = append(w.Mine, x)
 		tb(map[string]any{"torrent_id": 5})
 	case strings.HasSuffix(path, "getqueued"):
