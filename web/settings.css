@@ -77,6 +77,8 @@ button:hover:not(:disabled), .button:hover { background: var(--ink); color: var(
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; align-content: start; }
 input + .chips { margin-top: 10px; }
+#signIn { margin-top: 10px; }
+#loginStatus:not(:empty) { margin-top: 10px; padding: 10px 14px 7px; background: #ff9fb0; color: #3a0813; font-weight: 700; }
 .tag { margin: -5px 0 0 8px; padding: 2px 7px 0; line-height: 20px; background: #7fd8c8; color: #00251f; font-size: 14px; font-weight: 700; }
 .chips [aria-pressed=true] { background: var(--c); color: var(--on); border-color: var(--ink); font-weight: 700; }
 

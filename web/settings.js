@@ -57,7 +57,7 @@ function el(tag, props, ...children) {
   return e;
 }
 
-function touch() { dirty = true; message = ""; status(); preview(); }
+function touch() { dirty = true; message = ""; $("loginStatus").textContent = ""; status(); preview(); }
 
 // On a phone the button is in the middle of the page. With unsaved changes it stays at the bottom of the screen.
 const away = () => document.body.classList.toggle("away", dirty && $("savePlace").getBoundingClientRect().bottom < 0);
@@ -74,7 +74,7 @@ function missing() {
 function steps() {
   const [, what] = missing() || [];
   $("done1").hidden = what === "noKey";
-  $("done2").hidden = $("login").hidden ? false : !($("user").value.trim() && $("password").value);
+  $("done2").hidden = !$("login").hidden; // logged in, not only filled in
   $("done3").hidden = !addressWorks;
   $("doneNames").hidden = !(keys.tmdb || keys.tvdb);
 }
@@ -350,20 +350,27 @@ $("ownSize").oninput = () => { options.maxSize = Number($("ownSize").value) || 0
 $("exclude").oninput = () => { options.exclude = wordList(); drawWords(); touch(); };
 [...withKey, "user", "password"].forEach((k) => { $(k).oninput = touch; });
 withKey.forEach((k) => { $(`${k}Change`).onclick = () => { changing[k] = true; drawAccounts(); $(k).focus(); }; });
-$("logout").onclick = () => { loggingOut = true; fileAccount = null; drawAccounts(); touch(); };
+// Log in and Log out work at once. They save the page as the main button does, and say what is wrong beside themselves.
+let accountClick = false;
+function saveAccount() { accountClick = true; $("form").requestSubmit(); accountClick = false; }
+$("logout").onclick = () => { loggingOut = true; fileAccount = null; drawAccounts(); touch(); saveAccount(); };
+$("signIn").onclick = saveAccount;
 document.querySelectorAll("[data-page]").forEach((b) => { b.onclick = () => { if (options.page !== b.dataset.page) { translateLook(options.page, b.dataset.page); options.page = b.dataset.page; try { localStorage.setItem("page", options.page); } catch { /* private window */ } draw(); touch(); } }; });
 
 $("form").onsubmit = async (e) => {
   e.preventDefault();
-  const [field, why] = missing() || [];
-  if (field) { message = why; status(); field.scrollIntoView({ block: "center" }); field.focus({ preventScroll: true }); return; }
+  const here = accountClick;
+  const empty = here && !loggingOut && !($("user").value.trim() && $("password").value) && [$("user").value.trim() ? $("password") : $("user"), "noLogin"];
+  const [field, why] = missing() || empty || [];
+  if (field) { message = why; status(); if (here && why === "noLogin") $("loginStatus").textContent = $("status").textContent; field.scrollIntoView({ block: "center" }); field.focus({ preventScroll: true }); return; }
   const body = { token, options };
   withKey.forEach((k) => { if ($(k).value.trim() || changing[k] && k.startsWith("t") && k !== "torbox") body[k] = $(k).value.trim(); });
   if (loggingOut) body.logout = true;
   if (fileAccount) body.account = fileAccount;
   if ($("user").value && $("password").value) Object.assign(body, { user: $("user").value, password: $("password").value });
-  $("save").disabled = true;
+  $("save").disabled = $("signIn").disabled = $("logout").disabled = true;
   $("save").textContent = t().saving;
+  $("loginStatus").textContent = "";
   try {
     const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const got = await r.json();
@@ -377,7 +384,9 @@ $("form").onsubmit = async (e) => {
       draw();
     } else message = got.error || "any";
   } catch { message = "any"; }
+  $("signIn").disabled = $("logout").disabled = false;
   status();
+  if (here) { $("loginStatus").textContent = message === "saved" ? "" : $("status").textContent; return; } // the page stays where it is
   const at = $("status").getBoundingClientRect();
   if (at.top < 0 || at.bottom > innerHeight) $("status").scrollIntoView({ block: "center" });
 };
