@@ -57,10 +57,13 @@ type Finder struct {
 	Keyed     *keyed
 	mu        sync.Mutex
 	csfdPause time.Time
+	csfdPace  *fetch.Limiter
+	passing   sync.Mutex
+	cookie    string // from ČSFD's robot check
 }
 
 func New(w *fetch.Client) *Finder {
-	return &Finder{Web: w, cache: fetch.NewCache[Title](2000), found: fetch.NewCache[*cineItem](5000), films: fetch.NewCache[*Meta](500), posters: fetch.NewCache[string](2000), Wiki: NewWiki(w, ""), Keyed: &keyed{web: w, tokens: map[string]tvdbToken{}}}
+	return &Finder{Web: w, csfdPace: &fetch.Limiter{Max: 20, Window: time.Minute, Gap: time.Second, Pause: &fetch.Pause{}}, cache: fetch.NewCache[Title](2000), found: fetch.NewCache[*cineItem](5000), films: fetch.NewCache[*Meta](500), posters: fetch.NewCache[string](2000), Wiki: NewWiki(w, ""), Keyed: &keyed{web: w, tokens: map[string]tvdbToken{}}}
 }
 
 type Request struct {
@@ -304,7 +307,7 @@ func chooseCSFD(items []csfdItem, t Title) (id string, sure bool) {
 }
 
 // csfd searches ČSFD by name; this finds small local shows that Wikidata does not know.
-// When the site asks for a robot check, it is left alone for a while, never worked around.
+// Its robot check is passed (anubis.go). When it refuses, it is left alone for a while.
 func (t *Finder) csfd(ctx context.Context, title Title) (string, bool) {
 	guess, seen := "", map[string]bool{}
 	for _, n := range title.Names {
@@ -319,8 +322,8 @@ func (t *Finder) csfd(ctx context.Context, title Title) (string, bool) {
 		if paused {
 			break
 		}
-		ask, cancel := context.WithTimeout(ctx, 6*time.Second)
-		b, res, err := t.Web.Send(ask, "GET", "https://www.csfd.cz/hledat/?q="+url.QueryEscape(n), map[string]string{"Accept-Language": "sk,cs;q=0.9,en;q=0.7", "Accept": "text/html"}, nil)
+		ask, cancel := context.WithTimeout(ctx, 8*time.Second)
+		b, res, err := t.csfdPage(ask, "https://www.csfd.cz/hledat/?q="+url.QueryEscape(n))
 		cancel()
 		if res != nil && (res.StatusCode == 403 || res.StatusCode == 429 || res.StatusCode == 503) || robotRe.Match(b[:min(len(b), 5000)]) {
 			t.mu.Lock()
