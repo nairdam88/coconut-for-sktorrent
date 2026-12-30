@@ -25,6 +25,8 @@ type Step struct {
 	Of    int      `json:"of"`
 	Error string   `json:"error,omitempty"`
 	Names []string `json:"names,omitempty"` // the torrents that were left out; of "all" those that were found, of "order" all in their new order
+	// Values are what the left out torrents have where the step looked, one for each name.
+	Values []string `json:"values,omitempty"`
 }
 
 func (s Step) String() string {

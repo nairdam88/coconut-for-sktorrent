@@ -143,40 +143,71 @@ func resName(q int) string {
 }
 
 // choose filters and sorts. The steps tell how many torrents each setting left.
+// With "last resort", when nothing is left, the fewest seeders and the resolution give way, for one result.
+// What nobody shares and is not ready still stays out, and every other setting holds.
 func choose(list []offer, set settings.Options) ([]offer, []journal.Step) {
+	left, notes := filter(list, set)
+	if len(left) > 0 || !set.LastResort {
+		return left, notes
+	}
+	set.MinSeeds, set.Res, set.MaxResults = 1, settings.AllRes, 1
+	left, again := filter(list, set)
+	if len(left) == 0 {
+		return left, notes // the usual steps say why
+	}
+	return left, append([]journal.Step{{What: "lastresort", N: len(list), Of: len(list)}}, again...)
+}
+
+func filter(list []offer, set settings.Options) ([]offer, []journal.Step) {
 	var notes []journal.Step
-	keep := func(label, value string, on bool, ok func(offer) bool) {
+	// fact is what a torrent has where the setting looks, so the debug page shows why it was left out.
+	keep := func(label, value string, on bool, ok func(offer) bool, fact ...func(offer) string) {
 		if !on {
 			return
 		}
-		before, gone := list, []string{}
+		before, gone, has := list, []string{}, []string(nil)
 		list = text.Filter(before, func(o offer) bool { // asks once for each, the last two count
 			fits := ok(o)
 			if !fits {
 				gone = append(gone, o.Name)
+				for _, f := range fact {
+					has = append(has, f(o))
+				}
 			}
 			return fits
 		})
 		if len(gone) > 0 {
-			notes = append(notes, journal.Step{What: label, Text: value, N: len(list), Of: len(before), Names: gone})
+			notes = append(notes, journal.Step{What: label, Text: value, N: len(list), Of: len(before), Names: gone, Values: has})
 		}
 	}
 	keep("words", strings.Join(set.Exclude, ", "), len(set.Exclude) > 0, func(o offer) bool {
 		return len(text.Filter(set.Exclude, func(w string) bool { return torrent.Blocked(w, o.Name, o.Category) })) == 0
 	})
 	keep("adult", "", set.HideAdult, func(o offer) bool { return !torrent.Adult(o.Result) })
-	keep("lang", strings.Join(set.Lang, ", "), set.LangOnly, func(o offer) bool { return torrent.LanguageFits(set.Lang, torrent.Languages(o.Name)) })
+	keep("lang", strings.Join(set.Lang, ", "), set.LangOnly, func(o offer) bool { return torrent.LanguageFits(set.Lang, torrent.Languages(o.Name)) },
+		func(o offer) string { return strings.ToUpper(strings.Join(torrent.Languages(o.Name), ", ")) })
 	keep("res", strings.Join(set.Res, ", "), len(set.Res) < len(settings.AllRes), func(o offer) bool {
 		if r := resName(o.quality); r != "" {
 			return text.Contains(set.Res, r)
 		}
 		return text.Contains(set.Res, "sd") // old rips rarely say their resolution
-	})
+	}, func(o offer) string { return cmp.Or(resName(o.quality), "SD / ?") })
 	keep("size", fmt.Sprint(set.MaxSize, " GB"), set.MaxSize > 0, func(o offer) bool {
 		size := cmp.Or(o.each, o.size)
 		return size > 0 && float64(size) <= set.MaxSize*(1<<30)
+	}, func(o offer) string {
+		if size := cmp.Or(o.each, o.size); size > 0 {
+			return fmt.Sprintf("%.1f GB", float64(size)/(1<<30))
+		}
+		return "? GB"
 	})
-	keep("seeds", fmt.Sprint(set.MinSeeds), set.MinSeeds > 0, func(o offer) bool { return o.ready || o.Seeds >= set.MinSeeds })
+	keep("seeds", fmt.Sprint(set.MinSeeds), set.MinSeeds > 0, func(o offer) bool { return o.ready || o.Seeds >= set.MinSeeds },
+		func(o offer) string {
+			if o.Seeds < 0 {
+				return "👥 ?"
+			}
+			return fmt.Sprint("👥 ", o.Seeds)
+		})
 	keep("ready", "", set.ReadyOnly, func(o offer) bool { return o.ready })
 
 	score := map[string]func(offer) float64{

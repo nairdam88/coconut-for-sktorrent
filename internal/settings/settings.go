@@ -33,6 +33,7 @@ type Options struct {
 	Exclude        []string `json:"exclude"`
 	HideAdult      bool     `json:"hideAdult"`
 	ReadyOnly      bool     `json:"readyOnly"`
+	LastResort     bool     `json:"lastResort"`         // nothing is left: the best one with few seeders or another resolution
 	SkipDead       bool     `json:"skipDead,omitempty"` // only in older settings, the same as MinSeeds 1
 	NextEpisode    bool     `json:"nextEpisode"`
 	Anonymous      bool     `json:"anonymous"`

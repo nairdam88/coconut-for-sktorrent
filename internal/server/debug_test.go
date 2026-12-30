@@ -336,4 +336,9 @@ func TestDebugHasTheWholeWay(t *testing.T) {
 	}
 	testkit.Want(t, strings.Join(way, "; "), "all  6; title  6; episode  5; words x265 4; res 1080p, 720p, sd 3; order ready, quality, lang, seeds, size 3; perres 1 2; most 1 1")
 	testkit.Want(t, []any{len(left), e.Shown, left["Farma S18E01 (SK)[1080p] a"]}, "[1 1 true]")
+	for _, s := range e.Steps {
+		if s.What == "res" {
+			testkit.Want(t, s.Values, "[2160p]")
+		}
+	}
 }

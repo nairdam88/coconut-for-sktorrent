@@ -134,6 +134,8 @@
     <div class="row"><div><label for="maxSize" data-en="Largest size">Najväčšia veľkosť</label><p data-en="Of one film or episode.">Jedného filmu alebo epizódy.</p></div>
       <div><select id="maxSize"></select><input id="ownSize" type="number" min="0.1" step="0.1" data-ph-en="Size in GB" placeholder="Veľkosť v GB" hidden></div></div>
     <div class="row"><div><label for="minSeeds" data-en="Fewest seeders">Najmenej seederov</label><p data-en="1 hides torrents that nobody shares. Ready (cached) ones are always shown.">1 skryje torrenty, ktoré nikto nezdieľa. Pripravené (cached) sa ukážu vždy.</p></div><div><input id="minSeeds" type="number" min="0" step="1"></div></div>
+    <div class="row switch"><label for="lastResort" data-en="Last resort">Posledná možnosť</label><input type="checkbox" id="lastResort">
+      <p data-en="When nothing is left, shows the best one even with fewer seeders or another resolution. Torrents that nobody shares stay hidden, unless ready (cached).">Keď nič nezostane, ukáže najlepší aj s menej seedermi alebo v inom rozlíšení. Torrenty, ktoré nikto nezdieľa, ostanú skryté, ak nie sú pripravené (cached).</p></div>
     <div class="row"><div><label for="maxPerRes" data-en="Most per resolution">Najviac na rozlíšenie</label></div><div><select id="maxPerRes"></select></div></div>
     <div class="row"><div><label for="maxResults" data-en="Most in total">Najviac spolu</label></div><div><select id="maxResults"></select></div></div>
     <div class="row"><div><label for="exclude" data-en="Blocked words">Zakázané slová</label>
