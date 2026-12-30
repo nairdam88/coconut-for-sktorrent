@@ -42,6 +42,7 @@ func (s *Client) Check(ctx context.Context, a Account) Health {
 			v := url.Values{"search": {""}, "category": {"0"}, "active": {"0"}, "order": {"data"}, "by": {"DESC"}, "page": {"0"}}
 			b, _, err := s.Web.Send(ctx, "GET", URL+"torrents_v2.php?"+v.Encode(), s.header(a), nil)
 			all.note(b, err)
+			s.ask(ctx, "check", "", -1, err)
 			return err
 		})
 		h = all.Known()

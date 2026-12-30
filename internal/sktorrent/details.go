@@ -183,6 +183,9 @@ func (s *Client) details(ctx context.Context, a Account, hash string, place *fet
 			d = parseDetails(b)
 			return err
 		})
+		if !a.OK() {
+			s.ask(ctx, "", "details.php "+hash[:min(len(hash), 8)], -1, err)
+		}
 		if d == nil {
 			return nil, 10 * time.Minute, err
 		}

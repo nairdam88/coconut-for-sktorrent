@@ -56,7 +56,7 @@ Nastavujú sa ako premenné prostredia.
 | `DATA_DIR` | `coconut` v priečinku s nastaveniami používateľa | nastavenia vrátane kľúčov a prihlásenia na SKTorrent, nikomu ho nedávaj |
 | `PUBLIC_URL` | | adresa, ak ho púšťaš aj pre iných |
 | `LAN_IP` | nájde si ju sám | adresa v sieti, hodí sa v Dockeri |
-| `SEARCH_LIMIT` | 4, s prihlásením 9 | hľadania na SKTorrente za minútu, 0 je bez limitu. Pri priveľa hľadaniach ťa SKTorrent zablokuje |
+| `SEARCH_LIMIT` | 4, s prihlásením od 9 | hľadania na SKTorrente za minútu, 0 je bez limitu. Bez tejto premennej si prihlásený účet hľadá vlastný limit: po minúte bez odmietnutia skúsi o jedno viac (najviac 30), po odmietnutí uberie. Pri priveľa hľadaniach ťa SKTorrent zablokuje |
 | `LIVE_VIDEO` | zapnuté | 0 vypne priebeh naživo |
 | `UPDATE_CHECK` | zapnuté | 0 vypne zisťovanie novej verzie na GitHube aj tlačidlo „Aktualizovať“ |
 | `LOCAL_IP_DOMAIN` | local-ip.medicmobile.org | služba, ktorá dáva domácim adresám https |

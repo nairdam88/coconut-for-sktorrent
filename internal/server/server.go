@@ -33,6 +33,9 @@ func newApp(st *settings.Store, rt http.RoundTripper) *app {
 	a := &app{web: w, store: st, titles: titles.New(w), finder: search.New(s), skt: s, torbox: debrid.NewTorBox(w, s), realdebrid: debrid.NewRealDebrid(w, s), clicks: fetch.NewCache[string](1000), ahead: fetch.NewCache[bool](1000), live: &live.Videos{}, update: fetch.NewCache[string](2)}
 	a.shelf, a.discover, a.journal, a.seen = catalog.NewShelf(s, a.titles), catalog.NewDiscover(s, a.titles), journal.New(""), newSeen("")
 	w.Told = func(l fetch.Limit) { a.journal.Limit(l) }
+	s.Asked = func(why, what string, found int, err error) {
+		a.journal.Asked(journal.Ask{Why: why, What: what, Found: found, Error: journal.ErrorCode(err)})
+	}
 	return a
 }
 

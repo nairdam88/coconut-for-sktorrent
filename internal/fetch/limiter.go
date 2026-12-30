@@ -3,6 +3,7 @@ package fetch
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"sync"
@@ -94,6 +95,12 @@ type Limiter struct {
 	Pause       *Pause
 	starts      []time.Time
 	Told        func(limited bool, wait time.Duration) // tells the debug page why somebody waits
+
+	// With Top above 0, Max looks for what the server allows: a full window without a refusal adds one,
+	// a refusal goes back below the number that was refused. Max never goes above Top.
+	Top              int
+	refused          int // how many requests were in the window at the last refusal
+	refusedAt, moved time.Time
 }
 
 func (l *Limiter) next(now time.Time) time.Time {
@@ -161,11 +168,11 @@ func (l *Limiter) Free() int {
 	if until, _ := l.Pause.state(); until.After(now) {
 		return 0
 	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	if l.Max == 0 {
 		return 1 << 20
 	}
-	l.mu.Lock()
-	defer l.mu.Unlock()
 	n := l.Max
 	for _, t := range l.starts {
 		if t.After(now.Add(-l.Window)) {
@@ -205,6 +212,55 @@ func (l *Limiter) Tell() {
 	}
 }
 
+const (
+	lowest   = 4             // Max does not go under this
+	tryAgain = 6 * time.Hour // so long the refused number is not tried again
+)
+
+// Most is how many requests a window has now.
+func (l *Limiter) Most() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.Max
+}
+
+func (l *Limiter) inWindow(now time.Time) (n int) {
+	for _, t := range l.starts {
+		if t.After(now.Add(-l.Window)) && !t.After(now) {
+			n++
+		}
+	}
+	return n
+}
+
+// grow adds one when the window was used to the end and nothing was refused, once in a window.
+func (l *Limiter) grow() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	if l.Max >= l.Top || l.inWindow(now) < l.Max || now.Sub(l.moved) < l.Window ||
+		l.refused > 0 && l.Max+1 >= l.refused && now.Sub(l.refusedAt) < tryAgain {
+		return
+	}
+	l.Max, l.moved = l.Max+1, now
+	log.Printf("searches: trying %d in %v", l.Max, l.Window)
+}
+
+// shrink goes two under the number that was refused.
+func (l *Limiter) shrink() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	n := l.inWindow(now)
+	// Several refusals at once are one. A refusal after very few requests is not ours: others use the account too.
+	if l.Top == 0 || n < lowest || now.Sub(l.refusedAt) < l.Window {
+		return
+	}
+	l.refused, l.refusedAt, l.moved = n, now, now
+	l.Max = max(lowest, min(l.Max, l.refused)-2)
+	log.Printf("searches: refused at %d, now %d in %v", l.refused, l.Max, l.Window)
+}
+
 // Do runs fn when its turn comes. After a 429 it tries once more, if that fits before the deadline.
 func (l *Limiter) Do(ctx context.Context, fn func() error) error {
 	var refused error
@@ -222,9 +278,11 @@ func (l *Limiter) Do(ctx context.Context, fn func() error) error {
 		if !errors.As(err, &limited) {
 			if err == nil {
 				l.Pause.ok(epoch)
+				l.grow()
 			}
 			return err
 		}
+		l.shrink()
 		l.Pause.stop(limited.After, epoch)
 		l.Tell()
 		if refused = err; try > 0 {

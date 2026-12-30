@@ -65,7 +65,7 @@ func (a *app) debugRoutes(mux *http.ServeMux) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		reply(w, 200, map[string]any{"version": version, "keep": keep, "choices": journal.KeepChoices, "list": list})
+		reply(w, 200, map[string]any{"version": version, "keep": keep, "choices": journal.KeepChoices, "list": list, "asked": a.journal.Requests()})
 	}))
 	mux.HandleFunc("POST /debug/check", home(a.checkSKT))
 	mux.HandleFunc("GET /debug/known", home(a.knownSKT))

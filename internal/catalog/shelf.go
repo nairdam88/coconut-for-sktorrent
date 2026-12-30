@@ -237,7 +237,7 @@ func (s *Shelf) page(account sktorrent.Account, c *settings.Catalog, number int,
 		busy := make(chan struct{})
 		x.busy, x.waits = busy, true
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+			ctx, cancel := context.WithTimeout(sktorrent.For(context.Background(), "list"), 15*time.Minute)
 			defer cancel()
 			metas, err := s.load(ctx, account, c, number)
 			s.mu.Lock()

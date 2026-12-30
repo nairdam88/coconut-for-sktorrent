@@ -58,11 +58,23 @@ type Entry struct {
 	Most    int     `json:"most,omitempty"`  // searches a minute
 }
 
+// Ask is one request that counted in SKTorrent's limit of searches. They are kept apart, so they push no search out.
+type Ask struct {
+	Time  int64  `json:"time"`
+	Why   string `json:"why"` // play, typing, page, picture, list or check
+	What  string `json:"what"`
+	Found int    `json:"found"` // -1: not a list
+	Error string `json:"error,omitempty"`
+}
+
+const keepAsked = 100
+
 var KeepChoices = []int{0, 20, 100, 500}
 
 type Journal struct {
 	mu      sync.Mutex
 	list    []Entry // the newest first
+	asked   []Ask   // the newest first
 	version int
 	keep    int
 	file    string
@@ -100,6 +112,24 @@ func (j *Journal) Add(e Entry) {
 	j.list = append([]Entry{e}, j.list[:min(len(j.list), j.keep-1)]...)
 }
 
+func (j *Journal) Asked(a Ask) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.keep == 0 {
+		return
+	}
+	j.version++
+	a.Time = time.Now().UnixMilli()
+	j.asked = append([]Ask{a}, j.asked[:min(len(j.asked), keepAsked-1)]...)
+}
+
+// Requests are what was asked of SKTorrent.
+func (j *Journal) Requests() []Ask {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return append([]Ask{}, j.asked...)
+}
+
 const sameLimit = 10 * time.Minute // repeated sooner it is one entry with a count
 
 func (j *Journal) Limit(l fetch.Limit) {
@@ -135,6 +165,9 @@ func (j *Journal) SetKeep(n int) bool {
 	if n != j.keep {
 		j.keep, j.version = n, j.version+1
 		j.list = append([]Entry{}, j.list[:min(len(j.list), n)]...)
+		if n == 0 {
+			j.asked = nil
+		}
 		if j.file != "" {
 			os.WriteFile(j.file, []byte(fmt.Sprintf(`{"keep":%d}`, n)), 0o600) // without it the choice lasts until a restart
 		}

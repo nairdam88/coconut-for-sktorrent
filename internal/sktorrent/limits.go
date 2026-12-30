@@ -53,6 +53,9 @@ type limits struct {
 // SearchLimit replaces both numbers when it is not negative; 0 means no limit.
 var SearchLimit = -1
 
+// mostSearches is as far as a login tries in a minute, however well it goes.
+const mostSearches = 30
+
 // FilesGap is the pause between two pages or files of an account. Tests make it shorter.
 var FilesGap = 2 * time.Second
 

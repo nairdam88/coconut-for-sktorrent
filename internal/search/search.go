@@ -43,6 +43,8 @@ var (
 	tail     = regexp.MustCompile(`[\s:,-]+$`)
 )
 
+const suggestTime = 3 * time.Second // the player waits
+
 // searchNames are the names as they are typed into the search: no accents, no brackets, also without a subtitle.
 func searchNames(names []string) []string {
 	var out []string
@@ -57,6 +59,7 @@ func searchNames(names []string) []string {
 }
 
 func (f *Finder) Find(ctx context.Context, a sktorrent.Account, t titles.Title, s, e int) found {
+	ctx = sktorrent.For(ctx, "play")
 	var out found
 	names := searchNames(t.Names)
 	if len(names) == 0 {
@@ -163,6 +166,31 @@ func (f *Finder) Find(ctx context.Context, a sktorrent.Account, t titles.Title, 
 		for p := 1; p < maxPages && full != "" && !some(fits) && ask(full, text.Itoa(p)); p++ {
 		}
 	}
+	// Other titles can have the first name, so torrents "about" the show are no proof. When the episode is still
+	// missing, the other names are tried too. The suggestions cost no search and are asked first.
+	if t.Series && !some(fits) {
+		tried := 0
+		for _, what := range names[1:] {
+			if tried == 2 || some(fits) || fetch.Waiting(out.Err) {
+				break
+			}
+			if asked[what+"0"] {
+				continue
+			}
+			step := journal.Step{What: "othername", Text: what, Of: 1}
+			if f.named(ctx, what) {
+				step.N = 1
+			}
+			out.Log = append(out.Log, step)
+			if step.N == 0 {
+				continue
+			}
+			tried++
+			if ask(what, "0") && !some(fits) {
+				ask(exact(what, s, e), "0")
+			}
+		}
+	}
 	left := func(what string, ok func(torrent.Result) bool) {
 		before := out.Items
 		out.Items = text.Filter(before, ok)
@@ -240,6 +268,19 @@ func onlyFilm(items []torrent.Result, notes []journal.Step, names []string, year
 		})
 	}
 	return items, notes
+}
+
+// named is false only when SKTorrent's suggestions know nothing with this text. One question is not enough:
+// "Saw" has none without the word "csfd", and some torrents have no "csfd" in their name. In doubt it is true.
+func (f *Finder) named(ctx context.Context, what string) bool {
+	ctx, cancel := context.WithTimeout(ctx, suggestTime)
+	defer cancel()
+	for _, words := range []string{what, what + " csfd"} {
+		if names, err := f.skt.Suggest(ctx, words, func() bool { return true }); err != nil || len(names) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func (f *Finder) remember(id, name string) {

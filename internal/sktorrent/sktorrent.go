@@ -71,7 +71,8 @@ type Client struct {
 	health   *fetch.Cache[Health]
 	names    *fetch.Cache[[]string]
 	suggest  *fetch.Limiter
-	noNames  atomic.Int64 // until when the suggestions are not asked
+	Asked    func(why, what string, found int, err error) // for the debug page
+	noNames  atomic.Int64                                 // until when the suggestions are not asked
 }
 
 func New(w *fetch.Client) *Client {
@@ -92,6 +93,9 @@ func (s *Client) Limits(a Account) *limits {
 	l := s.accounts[a.Key()]
 	if l == nil {
 		l = newLimits(9)
+		if SearchLimit < 0 {
+			l.Search.Top = mostSearches // a login looks for its own limit
+		}
 		s.explain(l, true)
 		s.accounts[a.Key()] = l
 	}
@@ -112,7 +116,7 @@ func (s *Client) explain(l *limits, account bool) {
 		if limited {
 			why += "429"
 		}
-		s.Web.Tell(fetch.Limit{Who: "SKTorrent", Why: why, Wait: wait, Most: l.Search.Max})
+		s.Web.Tell(fetch.Limit{Who: "SKTorrent", Why: why, Wait: wait, Most: l.Search.Most()})
 	}
 	l.Search.Told, l.Files.Told = told, told
 }
@@ -189,6 +193,14 @@ func (s *Client) page(ctx context.Context, a Account, v url.Values, ttl time.Dur
 			s.Limits(a).note(b, err)
 			return err
 		})
+		what := v.Get("search")
+		if what == "" {
+			what = "category " + v.Get("category") + ", " + v.Get("order")
+		}
+		if n := v.Get("page"); n != "" && n != "0" {
+			what += " · +" + n
+		}
+		s.ask(ctx, "", what, len(p.Items), err)
 		return p, ttl, err
 	})
 }

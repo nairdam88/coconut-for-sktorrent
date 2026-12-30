@@ -20,12 +20,14 @@ const all = {
       slow: ["SKTorrent neodpovedal včas.", "Skús to neskôr."],
       down: ["K SKTorrentu sa nedá pripojiť.", "Skontroluj internet, alebo je SKTorrent vypnutý."],
     },
+    asked: { title: "Dotazy na SKTorrent", lately: (n) => `za poslednú minútu: ${n}`, why: { play: "prehrávanie", typing: "písanie do hľadania", page: "stránka titulu", picture: "obrázky vo výsledkoch", list: "zoznam na úvode", check: "tlačidlo Skontrolovať" } },
     about: "Posledné hľadania a prečo sa niečo nenašlo. Sú len v pamäti, po reštarte servera zmiznú.", onlyBad: "Len neúspešné", keep: "Koľko si pamätať", off: "Vypnuté", back: "Nastavenia",
     down: "Server neodpovedá.", empty: "Zatiaľ nič. Otvor film alebo epizódu v Stremiu.", noBad: "Žiadne neúspešné hľadanie.", isOff: "Zapisovanie je vypnuté.",
     shown: (n) => `Ukázané: ${n}`, none: "Nič sa nenašlo", play: "Prehrávanie", next: "Ďalšia epizóda", more: "Priebeh",
+    known: ["SKTorrent ho nepozná, nehľadalo sa", "SKTorrent ho pozná, hľadá sa"],
     why: { limit: "Hľadanie zastavil limit SKTorrentu. Skús to o minútu znova.", names: "Wikidata neodpovedá, takže chýbajú české a slovenské názvy. Skús to neskôr.", noname: "Názov tohto titulu sa nepodarilo zistiť.", error: "Hľadanie sa nedokončilo. Skús to o minútu znova.", nothing: "Na SKTorrente nič také nie je.", title: "Našli sa len torrenty iných titulov.", episode: "Titul tam je, ale táto epizóda nie.", inside: "V nájdených balíkoch táto epizóda nie je.", files: "Našli sa len balíky, ktoré ešte nie sú prečítané. Skús to o minútu; treba aj prihlásenie na SKTorrent.", settings: "Torrenty sa našli, ale tvoje nastavenia ich všetky skryli." },
     err: { busy: "vyčerpaný počet hľadaní za minútu", limited: "SKTorrent hlási priveľa požiadaviek", slow: "neodpovedal včas", down: "nedá sa pripojiť", later: "ostatné sa ešte čítajú", login: "treba prihlásenie na SKTorrent" },
-    step: { lastresort: "Posledná možnosť: menej seederov alebo iné rozlíšenie", wikidata: "Wikidata", tmdb: "TMDB", tvdb: "TVDB", realdebrid: "Real-Debrid", names: "Názvy", search: "Hľadanie", title: "Sedí názov", film: "Je to film", year: "Sedí rok", picture: "Rozlíšenie z MediaInfo", episode: "Sedí epizóda", torbox: "TorBox", files: "Prečítané balíky", inside: "Epizóda je v balíku", words: "Zakázané slová", adult: "Skryť 18+", lang: "Len tieto jazyky", res: "Rozlíšenie", size: "Najväčšia veľkosť", seeds: "Najmenej seederov", ready: "Len pripravené (cached)", all: "Našlo sa", order: "Zoradené", perres: "Najviac na rozlíšenie", most: "Najviac spolu" },
+    step: { lastresort: "Posledná možnosť: menej seederov alebo iné rozlíšenie", wikidata: "Wikidata", tmdb: "TMDB", tvdb: "TVDB", realdebrid: "Real-Debrid", names: "Názvy", search: "Hľadanie", othername: "Iný názov", title: "Sedí názov", film: "Je to film", year: "Sedí rok", picture: "Rozlíšenie z MediaInfo", episode: "Sedí epizóda", torbox: "TorBox", files: "Prečítané balíky", inside: "Epizóda je v balíku", words: "Zakázané slová", adult: "Skryť 18+", lang: "Len tieto jazyky", res: "Rozlíšenie", size: "Najväčšia veľkosť", seeds: "Najmenej seederov", ready: "Len pripravené (cached)", all: "Našlo sa", order: "Zoradené", perres: "Najviac na rozlíšenie", most: "Najviac spolu" },
     flow: { gone: "Vyradené", left: "Zostáva", none: "Nič sa nevyradilo.", result: "Výsledok", empty: "Nezostalo nič." }, sort: { ready: "cached", quality: "rozlíšenie", lang: "jazyk", seeds: "seederi", size: "veľkosť" },
     of: (n, of) => `${n} z ${of}`, found: (n) => `${n} torrentov`,
     state: { link: "Hrá sa.", rad: "Čaká v rade, lebo TorBox má plno. Spustí sa samo, keď sa miesto uvoľní.", nove: "Je pridaný, hľadá sa zdroj.", subor: "Zdroj sa nenašiel. Prihlás sa v nastaveniach na SKTorrent.", hlada: "Nenašiel sa nikto, kto torrent zdieľa.", pridany: "Je pridaný.", busy: "Sťahuje sa.", nofile: "V torrente nie je s istotou tento film alebo epizóda.", refused: "Real-Debrid tento torrent odmieta.", failed: "Nepodarilo sa." },
@@ -71,12 +73,14 @@ const all = {
       slow: ["SKTorrent did not answer in time.", "Try later."],
       down: ["Cannot connect to SKTorrent.", "Check your internet, or SKTorrent is down."],
     },
+    asked: { title: "Requests to SKTorrent", lately: (n) => `in the last minute: ${n}`, why: { play: "playback", typing: "typing in search", page: "page of a title", picture: "pictures in results", list: "home screen list", check: "Check now button" } },
     about: "The latest searches and why something was not found. They are only in memory and go away when the server restarts.", onlyBad: "Only failed", keep: "How many to keep", off: "Off", back: "Settings",
     down: "The server is not answering.", empty: "Nothing yet. Open a film or an episode in Stremio.", noBad: "No failed search.", isOff: "Recording is off.",
     shown: (n) => `Shown: ${n}`, none: "Nothing found", play: "Playing", next: "Next episode", more: "Steps",
+    known: ["SKTorrent does not know it, not searched", "SKTorrent knows it, searched"],
     why: { limit: "SKTorrent's limit stopped the search. Try again in a minute.", names: "Wikidata is not answering, so the Czech and Slovak names are missing. Try later.", noname: "The name of this title could not be found.", error: "The search did not finish. Try again in a minute.", nothing: "SKTorrent has nothing like this.", title: "Only torrents of other titles were found.", episode: "The title is there, but not this episode.", inside: "This episode is not in the packs that were found.", files: "Only packs that are not read yet were found. Try in a minute; the SKTorrent login is needed too.", settings: "Torrents were found, but your settings hid all of them." },
     err: { busy: "no searches left this minute", limited: "SKTorrent says too many requests", slow: "no answer in time", down: "cannot connect", later: "the rest is still being read", login: "needs the SKTorrent login" },
-    step: { lastresort: "Last resort: fewer seeders or another resolution", wikidata: "Wikidata", tmdb: "TMDB", tvdb: "TVDB", realdebrid: "Real-Debrid", names: "Names", search: "Search", title: "Name fits", film: "It is a film", year: "Year fits", picture: "Resolution from MediaInfo", episode: "Episode fits", torbox: "TorBox", files: "Packs read", inside: "Episode is in the pack", words: "Blocked words", adult: "Hide 18+", lang: "Only these languages", res: "Resolution", size: "Largest size", seeds: "Fewest seeders", ready: "Only ready (cached)", all: "Found", order: "Sorted", perres: "Most per resolution", most: "Most in total" },
+    step: { lastresort: "Last resort: fewer seeders or another resolution", wikidata: "Wikidata", tmdb: "TMDB", tvdb: "TVDB", realdebrid: "Real-Debrid", names: "Names", search: "Search", othername: "Another name", title: "Name fits", film: "It is a film", year: "Year fits", picture: "Resolution from MediaInfo", episode: "Episode fits", torbox: "TorBox", files: "Packs read", inside: "Episode is in the pack", words: "Blocked words", adult: "Hide 18+", lang: "Only these languages", res: "Resolution", size: "Largest size", seeds: "Fewest seeders", ready: "Only ready (cached)", all: "Found", order: "Sorted", perres: "Most per resolution", most: "Most in total" },
     flow: { gone: "Left out", left: "Remaining", none: "Nothing was left out.", result: "Result", empty: "Nothing remained." }, sort: { ready: "cached", quality: "resolution", lang: "language", seeds: "seeders", size: "size" },
     of: (n, of) => `${n} of ${of}`, found: (n) => `${n} torrents`,
     state: { link: "It plays.", rad: "It waits in the queue because TorBox is full. It starts by itself when a place is free.", nove: "It is added, looking for a source.", subor: "No source was found. Log in to SKTorrent in the settings.", hlada: "Nobody who shares this torrent was found.", pridany: "It is added.", busy: "It is downloading.", nofile: "It is not certain that this film or episode is in the torrent.", refused: "Real-Debrid refuses this torrent.", failed: "It failed." },
@@ -127,6 +131,7 @@ function stepLine(s) {
   if (s.what === "files") text = `${t.of(s.n, s.of)}, ${reason(s.error)}`;
   else if (s.error) text += `${text ? ": " : ""}${reason(s.error)}`;
   else if (s.what === "search") text += `: ${t.found(s.n)}`;
+  else if (s.what === "othername") text += `: ${t.known[s.n]}`;
   else if (s.what !== "names") text += `${text ? ": " : ""}${t.of(s.n, s.of)}`;
   const li = el("li", {}, el("b", { textContent: name }), el("span", { textContent: text }));
   if (s.names?.length) li.append(el("ul", {}, ...withValues(s).map((n) => el("li", { textContent: n }))));
@@ -189,14 +194,25 @@ function card(x) {
   return el("article", { className: failed ? "pink" : "green" }, clock(x), body);
 }
 
+// What counted in the limit of searches and what it was for. The minute is counted by the clock of the server.
+function askedCard(list) {
+  const lately = list.filter((x) => x.error !== "busy" && x.time > Date.now() + ahead - 60000).length;
+  const rows = list.map((x) => el("li", {}, el("b", { textContent: `${hour(x.time)} ${t.asked.why[x.why] || x.why}` }),
+    el("span", { textContent: [x.what, x.error ? reason(x.error) : x.found >= 0 ? t.found(x.found) : ""].filter(Boolean).join(" · ") })));
+  const d = el("details", { open: open.has("asked") }, el("summary", { textContent: `${t.asked.title}: ${list.length}, ${t.asked.lately(lately)}` }), el("ul", { className: "steps" }, ...rows));
+  d.querySelector("summary").onclick = () => { open.has("asked") ? open.delete("asked") : open.add("asked"); };
+  return el("article", { className: "yellow" }, clock(list[0]), el("div", {}, d));
+}
+
 function draw() {
   const only = $("onlyBad").checked, list = data.list.filter((x) => !only || bad(x));
-  const key = only + "|" + data.keep + "|" + list.map((x) => x.id).join();
+  const asked = data.asked || [];
+  const key = only + "|" + data.keep + "|" + list.map((x) => x.id).join() + "|" + asked.length + "|" + asked[0]?.time;
   if (key === drawn) return; // do not disturb selected text
   drawn = key;
   $("keep").replaceChildren(...data.choices.map((n) => el("option", { value: n, textContent: n || t.off })));
   $("keep").value = data.keep;
-  $("list").replaceChildren(...(list.length ? list.map(card) : [el("p", { className: "empty", textContent: !data.keep ? t.isOff : data.list.length ? t.noBad : t.empty })]));
+  $("list").replaceChildren(...(asked.length ? [askedCard(asked)] : []), ...(list.length ? list.map(card) : [el("p", { className: "empty", textContent: !data.keep ? t.isOff : data.list.length ? t.noBad : t.empty })]));
 }
 
 async function load() {
@@ -232,12 +248,13 @@ $("check").onclick = async () => {
   load(); loadKnown();
 };
 
-// The line at the bottom: what Coconut already knows about SKTorrent. It asks only our own server.
+// The line at the bottom, only when something is wrong: what Coconut already knows about SKTorrent. It asks only our own server.
 let known = null, ahead = 0; // ahead: how much the clock of the server differs from ours
 function drawKnown() {
   if (!known) return;
   const now = Date.now() + ahead, many = known.length > 1;
-  $("known").replaceChildren(...known.map((x) => {
+  const wrong = known.filter((x) => !["ok", "unknown"].includes(x.state) && !(x.state === "limited" && x.until <= now));
+  $("known").replaceChildren(...wrong.map((x) => {
     const s = Math.ceil((x.until - now) / 1000), left = s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "";
     const say = t.bar[x.state], who = many ? t.login(x.login) : "", y = { left, at: hour(x.time), since: hour(x.since) };
     const colour = { ok: "green", limited: left ? "pink" : "yellow", refused: "pink", unknown: "" }[x.state] ?? "yellow";

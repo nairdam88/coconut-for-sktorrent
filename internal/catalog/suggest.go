@@ -205,6 +205,7 @@ func (d *Discover) remember(list []torrent.Result) {
 
 // searchPictures makes one search for a whole row, when enough of them are free.
 func (d *Discover) searchPictures(ctx context.Context, a sktorrent.Account, what string) {
+	ctx = sktorrent.For(ctx, "picture")
 	d.rows.Get(ctx, a.Key()+"|"+what, 10*time.Second, func(ctx context.Context) (bool, time.Duration, error) {
 		if d.skt.Limits(a).Search.Free() <= forTitles {
 			return false, 0, nil

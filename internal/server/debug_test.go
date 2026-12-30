@@ -342,3 +342,14 @@ func TestDebugHasTheWholeWay(t *testing.T) {
 		}
 	}
 }
+
+// What counts in the limit of searches is on the page, with what it was for.
+func TestDebugListsRequests(t *testing.T) {
+	w := &fakenet.World{Torrents: []torrent.Result{{Hash: testkit.Hash("1"), Name: "Farma S18E01 (SK)[1080p]", Seeds: 5}}}
+	x := start(t, w)
+	_, out := x.send(`{"torbox":"good","options":{}}`)
+	x.json("/u/" + out["token"].(string) + "/stream/series/tt1:18:1.json")
+	if page := fmt.Sprint(x.json("/debug/data")["asked"]); !strings.Contains(page, "why:play") {
+		t.Errorf("no request of the playback: %s", page)
+	}
+}

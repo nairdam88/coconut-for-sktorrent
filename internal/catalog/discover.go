@@ -147,6 +147,7 @@ func (d *Discover) keep(list []*group, full, suggested bool) {
 
 // Results answers a search. Stremio asks for films and shows separately, some players after every letter.
 func (d *Discover) Results(ctx context.Context, token string, a sktorrent.Account, typing, kind string) (metas []titles.Meta, done bool) {
+	ctx = sktorrent.For(ctx, "typing")
 	if hash := directHash(typing); hash != "" {
 		return d.direct(ctx, a, hash, kind)
 	}
@@ -259,7 +260,7 @@ func (d *Discover) fill(a sktorrent.Account, g *knownGroup) *olderSeasons {
 	x = &olderSeasons{seasons: before, busy: true, started: make(chan struct{})}
 	d.older[g.key] = x
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Hour)
+		ctx, cancel := context.WithTimeout(sktorrent.For(context.Background(), "page"), time.Hour)
 		defer cancel()
 		err := d.findOlder(ctx, a, g, x)
 		d.mu.Lock()
@@ -361,6 +362,7 @@ func (d *Discover) findOlder(ctx context.Context, a sktorrent.Account, g *knownG
 // ---- The page of a film or show ----
 
 func (d *Discover) Meta(ctx context.Context, a sktorrent.Account, page string, r titles.Request, kind string) (m titles.Meta, done bool) {
+	ctx = sktorrent.For(ctx, "page")
 	key := kind + "|" + r.ID
 	wanted := groupKey(kind, r.Names, r.Year)
 	found := func(p sktorrent.Page, known *knownGroup) bool {
