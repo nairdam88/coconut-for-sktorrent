@@ -31,6 +31,7 @@ func newApp(st *settings.Store, rt http.RoundTripper) *app {
 	w := fetch.New(rt)
 	s := sktorrent.New(w)
 	a := &app{web: w, store: st, titles: titles.New(w), finder: search.New(s), skt: s, torbox: debrid.NewTorBox(w, s), realdebrid: debrid.NewRealDebrid(w, s), clicks: fetch.NewCache[string](1000), ahead: fetch.NewCache[bool](1000), live: &live.Videos{}, update: fetch.NewCache[string](2)}
+	a.lists = catalog.NewLists(a.titles)
 	a.shelf, a.discover, a.journal, a.seen = catalog.NewShelf(s, a.titles), catalog.NewDiscover(s, a.titles), journal.New(""), newSeen("")
 	w.Told = func(l fetch.Limit) { a.journal.Limit(l) }
 	s.Asked = func(why, what string, found int, err error) {
@@ -141,7 +142,9 @@ func (a *app) manifest(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	lists, kinds := set.ManifestCatalogs()
+	shown := set.Options
+	shown.Catalogs = settings.Usable(shown.Catalogs, set.TMDB)
+	lists, kinds := shown.ManifestCatalogs()
 	ids, resources := []string{"tt", "tmdb:", "tvdb:", "tvdb-"}, []any{"stream"}
 	if len(lists) > 0 {
 		ids = append(ids, "cot:", "con:")
@@ -369,6 +372,7 @@ func (a *app) saveSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	set.Catalogs = settings.Usable(set.Catalogs, set.TMDB) // checked above: a TMDB list only with a working key
 	if in.Logout {
 		set.Account = sktorrent.Account{}
 	}

@@ -71,8 +71,23 @@ func (a *app) catalogRoute(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, map[string]any{"metas": []titles.Meta{}})
 		return
 	}
+	if c.TMDB != "" {
+		metas, done := a.lists.List(ctx, set.TMDB, c.TMDB, set.Page, genreOf(extra), skip)
+		answer(w, done, "metas", metas)
+		return
+	}
 	metas, done := a.shelf.List(ctx, set.Account, c, skip, time.Duration(set.CatalogHours)*time.Hour)
 	answer(w, done, "metas", catalog.InLanguage(metas, set.Page))
+}
+
+// genreOf is the chosen sort of a TMDB list.
+func genreOf(extra string) string {
+	for _, part := range strings.Split(extra, "&") {
+		if v, ok := strings.CutPrefix(part, "genre="); ok {
+			return v
+		}
+	}
+	return ""
 }
 
 const searchTimeTV = 10 * time.Second

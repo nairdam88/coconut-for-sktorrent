@@ -10,7 +10,7 @@ Vychádza z addonu [Cz-SkTorrent-Stremio-Addon](https://github.com/ZASAonSK/Cz-S
 - **Nájde aj lokálne veci.** Hľadá podľa ČSFD a podľa slovenských, českých a anglických názvov. Netreba žiadne API kľúče.
 - **Správna epizóda z balíka.** Keď si nie je istý, radšej neprehrá nič ako zlú epizódu. Rovnako vyberie správny film z balíka ako „Matrix 1-3“. Keď otvoríš celý balík, ukáže jeho filmy a vyberieš si.
 - **Torrent ešte nie je v TorBoxe?** Začne ho sťahovať a vo videu ukáže, koľko je hotovo a koľko ešte zostáva.
-- **Zoznamy na domovskej obrazovke.** Nové, populárne a najsťahovanejšie filmy, seriály a dokumenty, k tomu rozprávky a šport.
+- **Zoznamy na domovskej obrazovke.** Nové, populárne a najsťahovanejšie filmy, seriály a dokumenty, k tomu rozprávky a šport. S vlastným kľúčom TMDB si môžeš pridať aj **CZ/SK filmy**: české a slovenské filmy zo zoznamu na TMDB, zoradené podľa hodnotenia, dátumu, hlasov alebo popularity.
 - **Filtre a zoradenie.** Jazyk, kvalita, veľkosť, seederi, slová, ktoré nechceš vidieť.
 - **Výsledky podľa teba.** Zmeníš si poradie, text aj emoji.
 - **Záloha nastavení.** Uložíš si ich do súboru a načítaš inde. Kľúče a prihlásenie v ňom nie sú, kým ich sám nepridáš.

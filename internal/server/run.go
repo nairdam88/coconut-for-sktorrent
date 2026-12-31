@@ -84,6 +84,7 @@ func serve(exe string) bool {
 	a.journal = journal.New(filepath.Join(dir, "debug.json"))
 	a.seen = newSeen(filepath.Join(dir, "words.json"))
 	a.shelf.Read(filepath.Join(dir, "lists.json"))
+	a.lists.Read(filepath.Join(dir, "tmdblist.json"))
 	defer a.seen.close()
 	handler := a.handler()
 	go a.torbox.Run(ctx)

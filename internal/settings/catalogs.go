@@ -15,6 +15,7 @@ type Catalog struct {
 	Kids             bool
 	Direct           bool // every torrent is a thing of its own, nothing is looked up
 	Params           url.Values
+	TMDB             string // made from this TMDB list instead of SKTorrent, needs the TMDB key
 }
 
 func listParams(category, order, active, genre string) url.Values {
@@ -39,6 +40,14 @@ var catalogs = []Catalog{
 	{ID: "skt_kids", Kind: "movie", Kids: true, sk: "Rozprávky", en: "Fairy tales", Params: listParams("5", "seeds", "0", "")},
 	{ID: "skt_kids_series", Kind: "series", Kids: true, sk: "Detské seriály", en: "Kids' shows", Params: listParams("16", "data", "0", "Animovany")},
 	{ID: "skt_sport", Kind: "other", Direct: true, sk: "Šport", en: "Sport", Params: listParams("44", "data", "0", "")},
+	// The list holds Czech and Slovak films that are on SKTorrent. A script outside Coconut keeps it up to date.
+	{ID: "tmdb_czsk", Kind: "movie", sk: "CZ/SK filmy", en: "CZ/SK films", TMDB: "8744430"},
+}
+
+// ListSorts are the choices of a TMDB list, the first is the usual one: best, newest, oldest, most votes, popular.
+var ListSorts = map[string][]string{
+	"sk": {"Najlepšie", "Najnovšie", "Najstaršie", "Najviac hlasov", "Populárne"},
+	"en": {"Best", "Newest", "Oldest", "Most votes", "Popular"},
 }
 
 func catalogIDs() (out []string) {
@@ -64,6 +73,17 @@ func (c Catalog) name(page string) string {
 	return "SKTorrent: " + c.sk
 }
 
+// Usable leaves out the lists that need a TMDB key when there is none.
+func Usable(ids []string, tmdbKey string) []string {
+	out := []string{} // never null, the settings page reads it
+	for _, id := range ids {
+		if c := CatalogByID(id); tmdbKey != "" || c == nil || c.TMDB == "" {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 // ---- The manifest ----
 
 func (set Options) ManifestCatalogs() (list []map[string]any, kinds []string) {
@@ -72,7 +92,9 @@ func (set Options) ManifestCatalogs() (list []map[string]any, kinds []string) {
 		c := CatalogByID(id)
 		hidden := text.Contains(set.CatalogsHidden, id)
 		extra := []map[string]any{}
-		if hidden { // Stremio leaves a list with a required choice out of the home page; Nuvio looks at showInHome
+		if c.TMDB != "" {
+			extra = append(extra, map[string]any{"name": "genre", "isRequired": hidden, "options": ListSorts[set.Page]})
+		} else if hidden { // Stremio leaves a list with a required choice out of the home page; Nuvio looks at showInHome
 			all := "Všetko"
 			if set.Page == "en" {
 				all = "All"

@@ -45,6 +45,7 @@ type app struct {
 	tls        *homeTLS
 	live       *live.Videos
 	shelf      *catalog.Shelf
+	lists      *catalog.Lists
 	discover   *catalog.Discover
 	seen       *seen
 	journal    *journal.Journal

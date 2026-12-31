@@ -42,6 +42,11 @@ const (
 	tvdbURL = "https://api4.thetvdb.com/v4/"
 )
 
+// TMDB asks TMDB with the user's key, a short one or a long token.
+func (k *keyed) TMDB(ctx context.Context, key, path string, out any, pairs ...string) error {
+	return k.tmdbGet(ctx, key, path, out, pairs...)
+}
+
 func (k *keyed) tmdbGet(ctx context.Context, key, path string, out any, pairs ...string) error {
 	h := map[string]string{}
 	if strings.Contains(key, ".") { // TMDB has a short key and a long token, both work

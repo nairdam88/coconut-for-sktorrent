@@ -102,6 +102,13 @@ func (w *World) RoundTrip(r *http.Request) (*http.Response, error) {
 		}
 		note("tmdb %s", strings.TrimPrefix(path, "api.themoviedb.org/3/"))
 		switch {
+		case strings.HasSuffix(path, "/list/8744430"):
+			fmt.Fprint(res, `{"total_pages":1,"items":[
+				{"id":1,"title":"Jeden hlas","release_date":"2001-01-01","vote_average":10,"vote_count":1,"popularity":1,"poster_path":"/a.jpg"},
+				{"id":2,"title":"Obľúbený","release_date":"1999-01-01","vote_average":8,"vote_count":500,"popularity":9},
+				{"id":3,"title":"Priemer","release_date":"2999-01-01","vote_average":5,"vote_count":900,"popularity":5}]}`)
+		case strings.HasSuffix(path, "movie/2"):
+			fmt.Fprint(res, `{"imdb_id":"tt2"}`)
 		case strings.Contains(path, "/find/"):
 			fmt.Fprint(res, `{"movie_results":[{"id":8}],"tv_results":[{"id":9}]}`)
 		case strings.HasSuffix(path, "tv/9"):
