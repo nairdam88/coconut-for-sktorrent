@@ -4,7 +4,6 @@ package catalog
 // none of those has the pictures from the file beside the list.
 
 import (
-	"cmp"
 	"context"
 	"slices"
 	"strconv"
@@ -145,18 +144,19 @@ func (l *Lists) Film(ctx context.Context, key, id, page, item string) (m titles.
 	return m, true, true
 }
 
-// Better puts the list's picture and text into what is known of a film from elsewhere.
+// Better puts what the list's page of a film has into what is known of it from elsewhere.
 func (l *Lists) Better(ctx context.Context, key, id, page string, known *titles.Meta) {
-	f, _, on := l.find(ctx, key, id, page, known.ID)
+	m, on, _ := l.Film(ctx, key, id, page, known.ID)
 	if !on {
 		return
 	}
-	l.mu.Lock()
-	m := l.entry(f)
-	l.mu.Unlock()
 	known.Background = text.First(m.Background, known.Background)
+	known.Logo = text.First(m.Logo, known.Logo)
 	if page != "en" {
-		known.Description = cmp.Or(f.Overview, known.Description)
+		known.Description = text.First(m.Description, known.Description)
+	}
+	if m.Extras != nil && len(m.Cast) > 0 {
+		known.Cast, known.Extras = m.Cast, m.Extras
 	}
 }
 

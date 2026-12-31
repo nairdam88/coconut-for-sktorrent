@@ -47,6 +47,9 @@ func Describe(m titles.Meta, d *sktorrent.Details, imdb *titles.Meta, page, note
 	m.Runtime, m.Country = text.First(d.Length, imdb.Runtime), text.First(d.Country, imdb.Country)
 	m.ReleaseInfo, m.IMDbRating = text.First(d.Year, imdb.ReleaseInfo), imdb.IMDbRating
 	m.Logo, m.Background = imdb.Logo, text.First(imdb.Background, m.Background)
+	if imdb.Extras != nil { // a film of a list: its whole cast, with photos
+		m.Cast, m.Extras = imdb.Cast, imdb.Extras
+	}
 	story := text.First(d.Story, imdb.Description)
 	if m.Type == "movie" {
 		story = text.First(imdb.Description, d.Story)
