@@ -122,19 +122,35 @@ func (a *app) metaRoute(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	req, ok := titles.ParseOwnID(strings.TrimSuffix(r.PathValue("id"), ".json"))
-	if !ok {
-		reply(w, http.StatusNotFound, map[string]any{"meta": nil})
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), catalog.AnswerTime)
 	defer cancel()
-	kind := r.PathValue("kind")
+	kind, id := r.PathValue("kind"), strings.TrimSuffix(r.PathValue("id"), ".json")
+	var lists []string
+	if set.TMDB != "" {
+		lists = catalog.ListIDs(set.Catalogs)
+	}
+	req, ok := titles.ParseOwnID(id)
+	if !ok {
+		if kind == "movie" {
+			for _, list := range lists {
+				if m, on, done := a.lists.Film(ctx, set.TMDB, list, set.Page, id); on {
+					answer(w, done, "meta", m)
+					return
+				}
+			}
+		}
+		reply(w, http.StatusNotFound, map[string]any{"meta": nil}) // the player asks the next addon
+		return
+	}
 	if req.Only == nil {
 		if kind != "series" {
 			kind = "movie"
 		}
-		m, done := a.discover.Meta(ctx, set.Account, set.Page, req, kind)
+		m, done := a.discover.Meta(ctx, set.Account, set.Page, req, kind, func(known *titles.Meta) {
+			for _, list := range lists {
+				a.lists.Better(ctx, set.TMDB, list, set.Page, known)
+			}
+		})
 		answer(w, done, "meta", m)
 		return
 	}

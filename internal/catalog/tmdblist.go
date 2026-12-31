@@ -54,11 +54,12 @@ type Lists struct {
 	lists map[string]*listCopy // by list and page language
 	imdb  map[int]string       // "" is a film without a number
 	more  map[int]pictures     // what TMDB lacks, from the file beside the list
+	full  map[string]filmPage  // pages of single films, by page language and number
 	file  string
 }
 
 func NewLists(t *titles.Finder) *Lists {
-	return &Lists{Titles: t, Hours: 24 * time.Hour, lists: map[string]*listCopy{}, imdb: map[int]string{}, more: map[int]pictures{}}
+	return &Lists{Titles: t, Hours: 24 * time.Hour, lists: map[string]*listCopy{}, imdb: map[int]string{}, more: map[int]pictures{}, full: map[string]filmPage{}}
 }
 
 type savedLists struct {
@@ -111,8 +112,8 @@ func (l *Lists) write() {
 	}
 }
 
-// List is one page of the sorted list. It is false when the list could not be read yet.
-func (l *Lists) List(ctx context.Context, key, id, page, sorted string, skip int) ([]titles.Meta, bool) {
+// films gives the copy of a list and reads it when it is old. Only the first read is waited for.
+func (l *Lists) films(ctx context.Context, key, id, page string) []listFilm {
 	l.mu.Lock()
 	c := l.lists[id+page]
 	if c == nil {
@@ -134,6 +135,34 @@ func (l *Lists) List(ctx context.Context, key, id, page, sorted string, skip int
 		films = c.films
 		l.mu.Unlock()
 	}
+	return films
+}
+
+// entry is a film as the list shows it. l.mu is held.
+func (l *Lists) entry(f listFilm) titles.Meta {
+	x := l.more[f.ID]
+	m := titles.Meta{ID: cmp.Or(l.imdb[f.ID], "tmdb:"+strconv.Itoa(f.ID)), Type: "movie", Name: f.Title, Description: f.Overview}
+	if f.Poster != "" {
+		m.Poster = tmdbImage + "w500" + f.Poster
+		m.Background = tmdbImage + "w780" + f.Poster // better than a black screen
+	}
+	m.Poster = text.First(m.Poster, x.Poster)
+	m.Background = text.First(x.Background, m.Background, x.Poster)
+	if f.Backdrop != "" {
+		m.Background = tmdbImage + "w1280" + f.Backdrop
+	}
+	if len(f.Date) >= 4 {
+		m.ReleaseInfo = f.Date[:4]
+	}
+	if f.Votes > 0 {
+		m.IMDbRating = strconv.FormatFloat(f.Vote, 'f', 1, 64)
+	}
+	return m
+}
+
+// List is one page of the sorted list. It is false when the list could not be read yet.
+func (l *Lists) List(ctx context.Context, key, id, page, sorted string, skip int) ([]titles.Meta, bool) {
+	films := l.films(ctx, key, id, page)
 	out := []titles.Meta{}
 	if films == nil {
 		return out, false
@@ -142,24 +171,7 @@ func (l *Lists) List(ctx context.Context, key, id, page, sorted string, skip int
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for _, f := range films[min(skip, len(films)):min(skip+listPage, len(films))] {
-		x := l.more[f.ID]
-		m := titles.Meta{ID: cmp.Or(l.imdb[f.ID], "tmdb:"+strconv.Itoa(f.ID)), Type: "movie", Name: f.Title, Description: f.Overview}
-		if f.Poster != "" {
-			m.Poster = "https://image.tmdb.org/t/p/w500" + f.Poster
-			m.Background = "https://image.tmdb.org/t/p/w780" + f.Poster // better than a black screen
-		}
-		m.Poster = text.First(m.Poster, x.Poster)
-		m.Background = text.First(x.Background, m.Background, x.Poster)
-		if f.Backdrop != "" {
-			m.Background = "https://image.tmdb.org/t/p/w1280" + f.Backdrop
-		}
-		if len(f.Date) >= 4 {
-			m.ReleaseInfo = f.Date[:4]
-		}
-		if f.Votes > 0 {
-			m.IMDbRating = strconv.FormatFloat(f.Vote, 'f', 1, 64)
-		}
-		out = append(out, m)
+		out = append(out, l.entry(f))
 	}
 	return out, true
 }

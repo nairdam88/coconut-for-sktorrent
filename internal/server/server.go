@@ -148,7 +148,11 @@ func (a *app) manifest(w http.ResponseWriter, r *http.Request) {
 	ids, resources := []string{"tt", "tmdb:", "tvdb:", "tvdb-"}, []any{"stream"}
 	if len(lists) > 0 {
 		ids = append(ids, "cot:", "con:")
-		resources = []any{"catalog", map[string]any{"name": "meta", "types": []string{"movie", "series", "other"}, "idPrefixes": []string{"cot:", "con:"}},
+		own := []string{"cot:", "con:"}
+		if len(catalog.ListIDs(shown.Catalogs)) > 0 {
+			own = append(own, "tt", "tmdb:") // the films of a list have their pages here too
+		}
+		resources = []any{"catalog", map[string]any{"name": "meta", "types": []string{"movie", "series", "other"}, "idPrefixes": own},
 			map[string]any{"name": "stream", "types": kinds, "idPrefixes": ids}}
 	}
 	base := baseURL(r)

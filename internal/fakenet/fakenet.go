@@ -109,6 +109,8 @@ func (w *World) RoundTrip(r *http.Request) (*http.Response, error) {
 				{"id":1,"title":"Jeden hlas","release_date":"2001-01-01","vote_average":10,"vote_count":1,"popularity":1,"poster_path":"/a.jpg"},
 				{"id":2,"title":"Obľúbený","release_date":"1999-01-01","vote_average":8,"vote_count":500,"popularity":9,"backdrop_path":"/wide.jpg"},
 				{"id":3,"title":"Priemer","release_date":"2999-01-01","vote_average":5,"vote_count":900,"popularity":5}]}`)
+		case strings.HasSuffix(path, "movie/2") && q.Get("append_to_response") != "":
+			fmt.Fprint(res, `{"overview":"O filme","runtime":89,"genres":[{"name":"Komédia"}],"credits":{"cast":[{"name":"Herec","character":"Eda","profile_path":"/h.jpg"}],"crew":[{"name":"Režisér","job":"Director"}]},"images":{"logos":[{"file_path":"/en.png","iso_639_1":"en"},{"file_path":"/cs.png","iso_639_1":"cs"}]}}`)
 		case strings.HasSuffix(path, "movie/2"):
 			fmt.Fprint(res, `{"imdb_id":"tt2"}`)
 		case strings.Contains(path, "/find/"):

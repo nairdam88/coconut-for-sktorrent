@@ -33,7 +33,8 @@ type Meta struct {
 	Country     string          `json:"country,omitempty"`
 	IMDbRating  string          `json:"imdbRating,omitempty"`
 	Videos      []Video         `json:"videos,omitzero"` // an empty list is kept: a show without episodes yet
-	Torrent     *torrent.Result `json:"-"`               // when it is only a torrent, without a film database
+	Extras      *Extras         `json:"app_extras,omitempty"`
+	Torrent     *torrent.Result `json:"-"` // when it is only a torrent, without a film database
 }
 
 type Video struct {
@@ -42,6 +43,27 @@ type Video struct {
 	Season   int    `json:"season"`
 	Episode  int    `json:"episode"`
 	Overview string `json:"overview,omitempty"`
+}
+
+// Extras are the people with their photos, which Nuvio shows and Stremio passes over.
+type Extras struct {
+	Cast      []Person `json:"cast,omitempty"`
+	Directors []Person `json:"directors,omitempty"`
+	Writers   []Person `json:"writers,omitempty"`
+}
+
+type Person struct {
+	Name      string `json:"name"`
+	Character string `json:"character,omitempty"`
+	Photo     string `json:"photo,omitempty"`
+}
+
+// ByID is what Cinemeta knows of a film by its IMDb number, empty when nothing. It must not be changed.
+func (t *Finder) ByID(ctx context.Context, id string) *Meta {
+	if m := t.item(ctx, id); m != nil {
+		return m
+	}
+	return &Meta{}
 }
 
 // ---- Cinemeta by name ----

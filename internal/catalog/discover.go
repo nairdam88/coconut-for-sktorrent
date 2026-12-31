@@ -361,7 +361,7 @@ func (d *Discover) findOlder(ctx context.Context, a sktorrent.Account, g *knownG
 
 // ---- The page of a film or show ----
 
-func (d *Discover) Meta(ctx context.Context, a sktorrent.Account, page string, r titles.Request, kind string) (m titles.Meta, done bool) {
+func (d *Discover) Meta(ctx context.Context, a sktorrent.Account, page string, r titles.Request, kind string, better func(*titles.Meta)) (m titles.Meta, done bool) {
 	ctx = sktorrent.For(ctx, "page")
 	key := kind + "|" + r.ID
 	wanted := groupKey(kind, r.Names, r.Year)
@@ -426,7 +426,13 @@ func (d *Discover) Meta(ctx context.Context, a sktorrent.Account, page string, r
 	if kind == "movie" {
 		wg.Go(func() { imdb = d.titles.Film(ctx, r.Names, r.Year) })
 		wg.Wait()
-		return Describe(m, about, imdb, page, ""), about != nil && imdb != nil
+		done := about != nil && imdb != nil
+		if imdb != nil {
+			x := *imdb // the kept one is not changed
+			better(&x)
+			imdb = &x
+		}
+		return Describe(m, about, imdb, page, ""), done
 	}
 	seasons, done := maps.Clone(g.seasons), true
 	if g.full {

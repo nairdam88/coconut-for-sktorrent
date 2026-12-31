@@ -49,6 +49,17 @@ func TestTMDBList(t *testing.T) {
 	}
 	testkit.Want(t, ids, "[tt2 tmdb:1 tmdb:3]")
 
+	// The films of the list have a page, under either number; anything else is left to other addons.
+	meta := x.json(on + "/manifest.json")["resources"].([]any)[1].(map[string]any)
+	testkit.Want(t, meta["idPrefixes"], "[cot: con: tt tmdb:]")
+	full := x.json(on + "/meta/movie/tt2.json")["meta"].(map[string]any)
+	testkit.Want(t, []any{full["id"], full["description"], full["runtime"], full["genres"], full["director"]}, "[tt2 O filme 89 min [Komédia] [Režisér]]")
+	testkit.Want(t, []any{full["background"], full["logo"]}, "[https://image.tmdb.org/t/p/w1280/wide.jpg https://image.tmdb.org/t/p/w500/cs.png]")
+	testkit.Want(t, each(full["app_extras"].(map[string]any)["cast"], "photo"), "[https://image.tmdb.org/t/p/w185/h.jpg]")
+	testkit.Want(t, x.json(on + "/meta/movie/tmdb:1.json")["meta"].(map[string]any)["background"], "https://p/1.jpg") // TMDB has no page: what the list knows
+	testkit.Want(t, x.json(on + "/meta/movie/tt999.json")["meta"], "<nil>")
+	testkit.Want(t, x.json(on + "/meta/series/tt2.json")["meta"], "<nil>")
+
 	// A row at home for every chosen sort; without "best" the main list stays in Discover only.
 	_, out = x.send(`{"token":"` + on[len("/u/"):] + `","options":{"page":"sk","catalogs":["tmdb_czsk"],"listRows":["new","votes","nonsense"]}}`)
 	m = x.json(on + "/manifest.json")
