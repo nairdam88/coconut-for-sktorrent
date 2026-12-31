@@ -93,6 +93,10 @@ input + .chips { margin-top: 10px; }
 #catalogs b { padding-top: 3px; }
 .order .place { padding: 3px 12px 0; border-color: var(--line); font-size: 16px; text-align: left; }
 .order .off .place { display: none; }
+#catalogs #listRowsBox { flex-basis: 100%; min-width: 0; justify-content: flex-start; margin-top: 4px; }
+#listRowsBox[hidden] { display: none !important; }
+#listRowsBox .chips { flex: 1 0 100%; min-width: 0; justify-content: flex-start; }
+#listRowsBox p { flex: none; }
 .order .up, .order .down { flex: none; width: 44px; padding: 0; }
 .order button:disabled { opacity: .25; cursor: default; }
 .order .up::before, .order .down::before { content: ""; width: 10px; height: 10px; border: solid; border-width: 3px 0 0 3px; transform: translateY(1px) rotate(45deg); }

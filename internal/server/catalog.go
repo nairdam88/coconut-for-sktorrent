@@ -66,13 +66,18 @@ func (a *app) catalogRoute(w http.ResponseWriter, r *http.Request) {
 		answer(w, false, "metas", metas)
 		return
 	}
+	id, row := settings.CatalogRow(id)
 	c := settings.CatalogByID(id)
-	if c == nil || c.Kind != kind || !text.Contains(set.Catalogs, id) {
+	if c == nil || c.Kind != kind || !text.Contains(set.Catalogs, id) || row >= 0 && c.TMDB == "" {
 		reply(w, 200, map[string]any{"metas": []titles.Meta{}})
 		return
 	}
 	if c.TMDB != "" {
-		metas, done := a.lists.List(ctx, set.TMDB, c.TMDB, set.Page, genreOf(extra), skip)
+		sorted := genreOf(extra)
+		if row >= 0 {
+			sorted = settings.ListSorts[set.Page][row]
+		}
+		metas, done := a.lists.List(ctx, set.TMDB, c.TMDB, set.Page, sorted, skip)
 		answer(w, done, "metas", metas)
 		return
 	}

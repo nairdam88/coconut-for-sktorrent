@@ -48,6 +48,7 @@ type Options struct {
 	Trackers       bool     `json:"trackers"`       // P2P: Stremio gets the tracker addresses too
 	Show           []string `json:"show,omitempty"` // only in older settings: details that were on
 	Look           *Look    `json:"look"`           // nil = the usual one
+	ListRows       []string `json:"listRows"`       // which sorts of a TMDB list are rows of their own at home
 }
 
 var AllServices = []string{"torbox", "realdebrid", "p2p"}
@@ -60,7 +61,7 @@ var (
 )
 
 func Defaults() Options {
-	return Options{Page: "sk", Service: "torbox", Sort: slices.Clone(allSort), Lang: []string{"sk", "cz"}, Res: slices.Clone(AllRes), Exclude: []string{}, Catalogs: []string{"skt_movies_new", "skt_series_new"}, CatalogsHidden: []string{}, CatalogHours: 24, HideAdult: true, Trackers: true}
+	return Options{Page: "sk", Service: "torbox", Sort: slices.Clone(allSort), Lang: []string{"sk", "cz"}, Res: slices.Clone(AllRes), Exclude: []string{}, Catalogs: []string{"skt_movies_new", "skt_series_new"}, CatalogsHidden: []string{}, CatalogHours: 24, HideAdult: true, Trackers: true, ListRows: []string{"best"}}
 }
 
 func known(list, all []string) []string {
@@ -76,6 +77,9 @@ func (o Options) Clean() Options {
 		o.Service = "torbox"
 	}
 	o.Sort, o.Lang, o.Res = known(o.Sort, allSort), known(o.Lang, allLang), known(o.Res, AllRes)
+	if o.ListRows = known(o.ListRows, ListRowIDs); len(o.ListRows) == 0 {
+		o.ListRows = []string{"best"}
+	}
 	o.Catalogs, o.CatalogsHidden = known(o.Catalogs, catalogIDs()), known(o.CatalogsHidden, catalogIDs())
 	if o.CatalogHours != 6 && o.CatalogHours != 12 {
 		o.CatalogHours = 24

@@ -20,6 +20,7 @@ import (
 
 const (
 	listPage  = 100
+	listSaved = 2               // goes up when more of a film is kept, so a saved copy is read again
 	listRetry = 5 * time.Minute // after a failed read
 	listAtOne = 6               // requests at once
 )
@@ -29,6 +30,7 @@ type listFilm struct {
 	Title      string  `json:"title"`
 	Overview   string  `json:"overview"`
 	Poster     string  `json:"poster_path"`
+	Backdrop   string  `json:"backdrop_path"`
 	Date       string  `json:"release_date"`
 	Vote       float64 `json:"vote_average"`
 	Votes      int     `json:"vote_count"`
@@ -51,16 +53,19 @@ type Lists struct {
 	mu    sync.Mutex
 	lists map[string]*listCopy // by list and page language
 	imdb  map[int]string       // "" is a film without a number
+	more  map[int]pictures     // what TMDB lacks, from the file beside the list
 	file  string
 }
 
 func NewLists(t *titles.Finder) *Lists {
-	return &Lists{Titles: t, Hours: 24 * time.Hour, lists: map[string]*listCopy{}, imdb: map[int]string{}}
+	return &Lists{Titles: t, Hours: 24 * time.Hour, lists: map[string]*listCopy{}, imdb: map[int]string{}, more: map[int]pictures{}}
 }
 
 type savedLists struct {
-	IMDb  map[int]string       `json:"imdb"`
-	Lists map[string]savedList `json:"lists"`
+	Version int                  `json:"version"`
+	IMDb    map[int]string       `json:"imdb"`
+	More    map[int]pictures     `json:"pictures"`
+	Lists   map[string]savedList `json:"lists"`
 }
 
 type savedList struct {
@@ -79,7 +84,13 @@ func (l *Lists) Read(file string) {
 	for id, n := range saved.IMDb {
 		l.imdb[id] = n
 	}
+	for id, p := range saved.More {
+		l.more[id] = p
+	}
 	for key, x := range saved.Lists {
+		if saved.Version != listSaved {
+			x.Read = time.Time{} // shown at once and read again
+		}
 		l.lists[key] = &listCopy{films: x.Films, read: x.Read}
 	}
 }
@@ -87,7 +98,7 @@ func (l *Lists) Read(file string) {
 func (l *Lists) write() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	saved := savedLists{IMDb: l.imdb, Lists: map[string]savedList{}}
+	saved := savedLists{Version: listSaved, IMDb: l.imdb, More: l.more, Lists: map[string]savedList{}}
 	for key, c := range l.lists {
 		if c.films != nil {
 			saved.Lists[key] = savedList{c.read, c.films}
@@ -131,9 +142,16 @@ func (l *Lists) List(ctx context.Context, key, id, page, sorted string, skip int
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for _, f := range films[min(skip, len(films)):min(skip+listPage, len(films))] {
+		x := l.more[f.ID]
 		m := titles.Meta{ID: cmp.Or(l.imdb[f.ID], "tmdb:"+strconv.Itoa(f.ID)), Type: "movie", Name: f.Title, Description: f.Overview}
 		if f.Poster != "" {
 			m.Poster = "https://image.tmdb.org/t/p/w500" + f.Poster
+			m.Background = "https://image.tmdb.org/t/p/w780" + f.Poster // better than a black screen
+		}
+		m.Poster = text.First(m.Poster, x.Poster)
+		m.Background = text.First(x.Background, m.Background, x.Poster)
+		if f.Backdrop != "" {
+			m.Background = "https://image.tmdb.org/t/p/w1280" + f.Backdrop
 		}
 		if len(f.Date) >= 4 {
 			m.ReleaseInfo = f.Date[:4]
@@ -182,6 +200,31 @@ func sortList(films []listFilm, how int) []listFilm {
 	return out
 }
 
+// The script that keeps the list also collects from ČSFD the pictures TMDB lacks.
+var pictureFiles = map[string]string{"8744430": "https://raw.githubusercontent.com/nairdam88/coconut-for-sktorrent/data/czsk.json"}
+
+type pictures struct {
+	Poster     string `json:"poster,omitempty"`
+	Background string `json:"background,omitempty"`
+}
+
+// pictures reads that file. Without it the old pictures stay.
+func (l *Lists) pictures(ctx context.Context, id string) {
+	var file struct {
+		Films map[int]pictures `json:"films"`
+	}
+	if pictureFiles[id] == "" {
+		return
+	}
+	if err := l.Titles.Web.GetJSON(ctx, 20*time.Second, pictureFiles[id], nil, &file); err != nil || len(file.Films) == 0 {
+		log.Printf("TMDB list %s: no extra pictures: %v", id, err)
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.more = file.Films
+}
+
 // read gets the whole list, then the IMDb numbers that are not known yet. It lives longer than a request.
 func (l *Lists) read(c *listCopy, key, id, page string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
@@ -224,6 +267,7 @@ func (l *Lists) read(c *listCopy, key, id, page string) {
 		}
 	}
 	l.mu.Unlock()
+	l.pictures(ctx, id)
 	defer l.write()
 	if len(missing) == 0 {
 		return

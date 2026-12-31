@@ -95,6 +95,8 @@ func (w *World) RoundTrip(r *http.Request) (*http.Response, error) {
 		fmt.Fprint(res, `{"meta":{"name":"Farma","year":"2008–","videos":[{"season":18,"released":"2020-01-01T00:00:00.000Z"},{"season":18,"released":"2020-01-01T00:00:00.000Z"},{"season":19,"released":"2020-01-01T00:00:00.000Z"},{"season":19,"released":"2999-01-01T00:00:00.000Z"}]}}`)
 	case strings.Contains(path, "media-imdb"):
 		fmt.Fprint(res, `{"d":[{"id":"tt1","l":"Farma"}]}`)
+	case strings.HasSuffix(path, "/data/czsk.json"):
+		fmt.Fprint(res, `{"list":8744430,"films":{"3":{"poster":"https://p/3.jpg"},"1":{"background":"https://p/1.jpg"}}}`)
 	case strings.HasPrefix(path, "api.themoviedb.org/3/"):
 		if q.Get("api_key") != "tmgood" {
 			res.WriteHeader(401)
@@ -105,7 +107,7 @@ func (w *World) RoundTrip(r *http.Request) (*http.Response, error) {
 		case strings.HasSuffix(path, "/list/8744430"):
 			fmt.Fprint(res, `{"total_pages":1,"items":[
 				{"id":1,"title":"Jeden hlas","release_date":"2001-01-01","vote_average":10,"vote_count":1,"popularity":1,"poster_path":"/a.jpg"},
-				{"id":2,"title":"Obľúbený","release_date":"1999-01-01","vote_average":8,"vote_count":500,"popularity":9},
+				{"id":2,"title":"Obľúbený","release_date":"1999-01-01","vote_average":8,"vote_count":500,"popularity":9,"backdrop_path":"/wide.jpg"},
 				{"id":3,"title":"Priemer","release_date":"2999-01-01","vote_average":5,"vote_count":900,"popularity":5}]}`)
 		case strings.HasSuffix(path, "movie/2"):
 			fmt.Fprint(res, `{"imdb_id":"tt2"}`)

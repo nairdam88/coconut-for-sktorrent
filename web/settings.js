@@ -11,6 +11,7 @@ const texts = {
     res: { "2160p": "4K", "1080p": "1080p", "720p": "720p", sd: "SD a neuvedené" },
     why: { words: "zakázané slovo", lang: "jazyk", res: "rozlíšenie", size: "veľkosť", seeds: "málo seederov", ready: "nie je cached", perres: "nad počet v rozlíšení", most: "nad počet" }, nothing: "Nič by sa neukázalo.",
     catalogs: { skt_movies_trending: ["Populárne filmy", "Práve teraz ich zdieľa najviac ľudí."], skt_movies_new: ["Nové filmy", "Naposledy pridané."], skt_movies_popular: ["Najsťahovanejšie filmy", "Najviac stiahnutí za celý čas."], skt_series_trending: ["Populárne seriály", "Práve teraz ich zdieľa najviac ľudí."], skt_series_new: ["Nové seriály", "Naposledy pridané."], skt_series_popular: ["Najsťahovanejšie seriály", "Najviac stiahnutí za celý čas."], skt_docs_trending: ["Populárne dokumenty", "Práve teraz ich zdieľa najviac ľudí."], skt_docs: ["Nové dokumenty", "Naposledy pridané."], skt_docs_popular: ["Najsťahovanejšie dokumenty", "Najviac stiahnutí za celý čas."], skt_kids: ["Rozprávky", "Práve teraz ich zdieľa najviac ľudí."], skt_kids_series: ["Detské seriály", "Animované, naposledy pridané."], skt_sport: ["Šport", "Naposledy pridaný."], tmdb_czsk: ["CZ/SK filmy", "České a slovenské filmy zo zoznamu na TMDB, dajú sa zoradiť. Potrebuje kľúč TMDB."] },
+    listRowsLabel: "Riadky na úvode", listRows: { best: "Najlepšie", new: "Najnovšie", old: "Najstaršie", votes: "Najviac hlasov", popular: "Populárne" },
     service: { torbox: ["TorBox", "TorBox torrenty stiahne a prehrá za teba. Je to platená služba. Odporúčame ho, lebo spoľahlivo ukáže, čo je už pripravené (cached) a prehrá sa hneď.", "odporúčané"], realdebrid: ["Real-Debrid", "Real-Debrid torrenty stiahne a prehrá za teba. Je to platená služba."], p2p: ["P2P", "Bez platenej služby. Stremio sťahuje priamo od ľudí a tí vidia tvoju IP adresu."] },
     hours: (n) => `Každých ${n} hodín`, home: "Úvod a Discover", discover: "Len Discover",
     imported: "Nastavenia zo súboru sú na stránke. Skontroluj ich a ulož.", notOurs: "Toto nie je súbor s nastaveniami Coconutu.", importFailed: "Súbor sa nepodarilo načítať, nič sa nezmenilo.", keysFailed: "Kľúče sa nepodarilo získať, súbor sa neuložil.", keysNone: "Žiadne kľúče ani prihlásenie ešte nie sú uložené, súbor je bez nich.",
@@ -30,6 +31,7 @@ const texts = {
     res: { "2160p": "4K", "1080p": "1080p", "720p": "720p", sd: "SD and unknown" },
     why: { words: "blocked word", lang: "language", res: "resolution", size: "size", seeds: "few seeders", ready: "not cached", perres: "over the limit of its resolution", most: "over the limit" }, nothing: "Nothing would be shown.",
     catalogs: { skt_movies_trending: ["Popular films", "Shared by the most people right now."], skt_movies_new: ["New films", "Added most recently."], skt_movies_popular: ["Most downloaded films", "Most downloads of all time."], skt_series_trending: ["Popular shows", "Shared by the most people right now."], skt_series_new: ["New shows", "Added most recently."], skt_series_popular: ["Most downloaded shows", "Most downloads of all time."], skt_docs_trending: ["Popular documentaries", "Shared by the most people right now."], skt_docs: ["New documentaries", "Added most recently."], skt_docs_popular: ["Most downloaded documentaries", "Most downloads of all time."], skt_kids: ["Fairy tales", "Shared by the most people right now."], skt_kids_series: ["Kids' shows", "Animated, added most recently."], skt_sport: ["Sport", "Added most recently."], tmdb_czsk: ["CZ/SK films", "Czech and Slovak films from a list on TMDB, you can sort them. Needs the TMDB key."] },
+    listRowsLabel: "Rows on the home page", listRows: { best: "Best", new: "Newest", old: "Oldest", votes: "Most votes", popular: "Popular" },
     service: { torbox: ["TorBox", "TorBox downloads the torrents and plays them for you. It is a paid service. Recommended, because it reliably shows what is ready (cached) and plays at once.", "recommended"], realdebrid: ["Real-Debrid", "Real-Debrid downloads the torrents and plays them for you. It is a paid service."], p2p: ["P2P", "No paid service. Stremio downloads straight from people and they see your IP address."] },
     hours: (n) => `Every ${n} hours`, home: "Home and Discover", discover: "Only Discover",
     imported: "The settings from the file are on the page. Check them and save.", notOurs: "This is not a file with Coconut settings.", importFailed: "The file could not be read, nothing was changed.", keysFailed: "The keys could not be read, the file was not saved.", keysNone: "No keys or login are saved yet, the file is without them.",
@@ -84,8 +86,15 @@ function needKey() {
   }
 }
 
+// The rows of the TMDB list are chosen only while it is on and on the home page.
+function showRows() {
+  const box = document.querySelector('#catalogs li[data-id="tmdb_czsk"] input[type=checkbox]');
+  if (box && $("listRowsBox")) $("listRowsBox").hidden = !box.checked || options.catalogsHidden.includes("tmdb_czsk");
+}
+
 function steps() {
   needKey();
+  showRows();
   const [, what] = missing() || [];
   $("done1").hidden = what === "noKey";
   $("done2").hidden = !$("login").hidden; // logged in, not only filled in
@@ -109,7 +118,7 @@ function placeButton(id, name) {
   const b = el("button", { type: "button", className: "place", onclick: () => {
     const hidden = options.catalogsHidden;
     options.catalogsHidden = hidden.includes(id) ? hidden.filter((x) => x !== id) : [...hidden, id];
-    show(); touch();
+    show(); showRows(); touch();
   } });
   const show = () => { b.textContent = options.catalogsHidden.includes(id) ? t().discover : t().home; b.ariaLabel = `${name}: ${b.textContent}`; };
   show();
@@ -154,6 +163,12 @@ function drawOrder(key) {
     return orderItem(id, name, el("div", {}, el("span", {}, el("b", { textContent: name }), el("p", { textContent: about })), ...(key === "catalogs" ? [placeButton(id, name)] : [])), chosen.includes(id), read);
   }));
   arrows(list);
+  const item = key === "catalogs" && list.querySelector('li[data-id="tmdb_czsk"] > div');
+  if (item) {
+    item.append(el("div", { id: "listRowsBox" }, el("p", { textContent: t().listRowsLabel }), el("div", { id: "listRows", className: "chips" })));
+    drawChips("listRows");
+    showRows();
+  }
 }
 
 function choices(select, values, current, label) {

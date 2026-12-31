@@ -30,6 +30,16 @@ func TestTMDBList(t *testing.T) {
 	testkit.Want(t, names("/genre=Najviac%20hlasov"), "[Priemer Obľúbený Jeden hlas]")
 	testkit.Want(t, names("/genre=Populárne"), "[Obľúbený Priemer Jeden hlas]")
 	testkit.Want(t, len(names("/skip=3")), 0)
+	// TMDB's wide picture first, then the one from the file, then the poster. The file also fills missing posters.
+	metas := func() any { return x.json(on + "/catalog/movie/tmdb_czsk.json")["metas"] }
+	for range 100 { // the file is read after the list
+		if each(metas(), "poster")[2] != nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	testkit.Want(t, each(metas(), "background"), "[https://image.tmdb.org/t/p/w1280/wide.jpg https://p/1.jpg https://p/3.jpg]")
+	testkit.Want(t, each(metas(), "poster")[2], "https://p/3.jpg")
 	var ids []any
 	for range 100 { // the IMDb numbers come after the list
 		if ids = each(x.json(on + "/catalog/movie/tmdb_czsk.json")["metas"], "id"); ids[0] == "tt2" {
@@ -38,4 +48,12 @@ func TestTMDBList(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	testkit.Want(t, ids, "[tt2 tmdb:1 tmdb:3]")
+
+	// A row at home for every chosen sort; without "best" the main list stays in Discover only.
+	_, out = x.send(`{"token":"` + on[len("/u/"):] + `","options":{"page":"sk","catalogs":["tmdb_czsk"],"listRows":["new","votes","nonsense"]}}`)
+	m = x.json(on + "/manifest.json")
+	testkit.Want(t, each(m["catalogs"], "id"), "[tmdb_czsk tmdb_czsk.new tmdb_czsk.votes]")
+	testkit.Want(t, each(m["catalogs"], "showInHome"), "[false true true]")
+	testkit.Want(t, each(m["catalogs"], "name")[1], "SKTorrent: CZ/SK filmy – Najnovšie")
+	testkit.Want(t, names(".votes"), "[Priemer Obľúbený Jeden hlas]")
 }

@@ -3,6 +3,7 @@ package settings
 import (
 	"net/url"
 	"slices"
+	"strings"
 
 	"coconut/internal/text"
 )
@@ -42,6 +43,15 @@ var catalogs = []Catalog{
 	{ID: "skt_sport", Kind: "other", Direct: true, sk: "Šport", en: "Sport", Params: listParams("44", "data", "0", "")},
 	// The list holds Czech and Slovak films that are on SKTorrent. A script outside Coconut keeps it up to date.
 	{ID: "tmdb_czsk", Kind: "movie", sk: "CZ/SK filmy", en: "CZ/SK films", TMDB: "8744430"},
+}
+
+// ListRowIDs name the sorts of ListSorts, in the same order, in saved settings and in catalogue ids.
+var ListRowIDs = []string{"best", "new", "old", "votes", "popular"}
+
+// CatalogRow takes "tmdb_czsk.new" apart: the catalogue and the sort it is fixed to, -1 when it is not.
+func CatalogRow(id string) (base string, sort int) {
+	base, row, _ := strings.Cut(id, ".")
+	return base, slices.Index(ListRowIDs, row)
 }
 
 // ListSorts are the choices of a TMDB list, the first is the usual one: best, newest, oldest, most votes, popular.
@@ -102,7 +112,11 @@ func (set Options) ManifestCatalogs() (list []map[string]any, kinds []string) {
 			extra = append(extra, map[string]any{"name": "genre", "isRequired": true, "options": []string{all}})
 		}
 		extra = append(extra, map[string]any{"name": "skip", "isRequired": false})
-		list = append(list, map[string]any{"type": c.Kind, "id": id, "name": c.name(set.Page), "showInHome": !hidden, "extra": extra})
+		main := map[string]any{"type": c.Kind, "id": id, "name": c.name(set.Page), "showInHome": !hidden, "extra": extra}
+		list = append(list, main)
+		if c.TMDB != "" && !hidden {
+			list = append(list, set.listRows(c, main)...)
+		}
 		if !slices.Contains(kinds, c.Kind) {
 			kinds = append(kinds, c.Kind)
 		}
@@ -113,6 +127,27 @@ func (set Options) ManifestCatalogs() (list []map[string]any, kinds []string) {
 		}
 	}
 	return list, kinds
+}
+
+// listRows names the main list after its usual sort and returns one more list for every other chosen sort.
+// Without "best" among them the main list stays in Discover only.
+func (set Options) listRows(c *Catalog, main map[string]any) (more []map[string]any) {
+	chosen := func(i int) bool { return slices.Contains(set.ListRows, ListRowIDs[i]) }
+	name := func(i int) string { return c.name(set.Page) + " – " + ListSorts[set.Page][i] }
+	for i := 1; i < len(ListRowIDs); i++ {
+		if chosen(i) {
+			more = append(more, map[string]any{"type": c.Kind, "id": c.ID + "." + ListRowIDs[i], "name": name(i), "showInHome": true,
+				"extra": []map[string]any{{"name": "skip", "isRequired": false}}})
+		}
+	}
+	switch {
+	case !chosen(0) && len(more) > 0:
+		main["showInHome"] = false
+		main["extra"] = []map[string]any{{"name": "genre", "isRequired": true, "options": ListSorts[set.Page]}, {"name": "skip", "isRequired": false}}
+	case len(more) > 0:
+		main["name"] = name(0)
+	}
+	return more
 }
 
 const SearchCatalog = "skt_search"
