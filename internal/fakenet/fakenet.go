@@ -109,8 +109,14 @@ func (w *World) RoundTrip(r *http.Request) (*http.Response, error) {
 				{"id":1,"title":"Jeden hlas","release_date":"2001-01-01","vote_average":10,"vote_count":1,"popularity":1,"poster_path":"/a.jpg"},
 				{"id":2,"title":"Obľúbený","release_date":"1999-01-01","vote_average":8,"vote_count":500,"popularity":9,"backdrop_path":"/wide.jpg"},
 				{"id":3,"title":"Priemer","release_date":"2999-01-01","vote_average":5,"vote_count":900,"popularity":5}]}`)
+		case strings.HasSuffix(path, "movie/1") && q.Get("append_to_response") == "release_dates":
+			fmt.Fprint(res, `{"release_dates":{"results":[{"iso_3166_1":"CZ","release_dates":[{"certification":"15+"}]}]}}`)
+		case strings.HasSuffix(path, "movie/3") && q.Get("append_to_response") == "release_dates":
+			fmt.Fprint(res, `{}`)
+		case strings.HasSuffix(path, "movie/2") && q.Get("append_to_response") == "release_dates":
+			fmt.Fprint(res, `{"imdb_id":"tt2","release_dates":{"results":[{"iso_3166_1":"SK","release_dates":[{"certification":"12"}]}]}}`)
 		case strings.HasSuffix(path, "movie/2") && q.Get("append_to_response") != "":
-			fmt.Fprint(res, `{"overview":"O filme","runtime":89,"genres":[{"name":"Komédia"}],"credits":{"cast":[{"name":"Herec","character":"Eda","profile_path":"/h.jpg"}],"crew":[{"name":"Režisér","job":"Director"}]},"images":{"logos":[{"file_path":"/en.png","iso_639_1":"en"},{"file_path":"/cs.png","iso_639_1":"cs"}]}}`)
+			fmt.Fprint(res, `{"overview":"O filme","runtime":89,"genres":[{"name":"Komédia"}],"credits":{"cast":[{"name":"Herec","character":"Eda","profile_path":"/h.jpg"}],"crew":[{"name":"Režisér","job":"Director"}]},"images":{"logos":[{"file_path":"/en.png","iso_639_1":"en"},{"file_path":"/cs.png","iso_639_1":"cs"}]},"release_dates":{"results":[{"iso_3166_1":"KR","release_dates":[{"certification":"19"}]},{"iso_3166_1":"CZ","release_dates":[{"certification":"15+"}]},{"iso_3166_1":"SK","release_dates":[{"certification":""},{"certification":"12"}]}]}}`)
 		case strings.HasSuffix(path, "movie/2"):
 			fmt.Fprint(res, `{"imdb_id":"tt2"}`)
 		case strings.Contains(path, "/find/"):

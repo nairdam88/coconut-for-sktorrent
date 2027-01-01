@@ -45,10 +45,11 @@ type Options struct {
 	CatalogsHidden []string `json:"catalogsHidden"` // only in Discover, not on the home page
 	CatalogHours   int      `json:"catalogHours"`   // how old a list may be: 6, 12 or 24
 	SearchRow      bool     `json:"searchRow"`
-	Trackers       bool     `json:"trackers"`       // P2P: Stremio gets the tracker addresses too
-	Show           []string `json:"show,omitempty"` // only in older settings: details that were on
-	Look           *Look    `json:"look"`           // nil = the usual one
-	ListRows       []string `json:"listRows"`       // which sorts of a TMDB list are rows of their own at home
+	Trackers       bool     `json:"trackers"`          // P2P: Stremio gets the tracker addresses too
+	Show           []string `json:"show,omitempty"`    // only in older settings: details that were on
+	Look           *Look    `json:"look"`              // nil = the usual one
+	ListRows       []string `json:"listRows"`          // which sorts of a TMDB list are rows of their own at home
+	ListAge        string   `json:"listAge,omitempty"` // oldest age rating a TMDB list shows: "12" or "15", "" = all
 }
 
 var AllServices = []string{"torbox", "realdebrid", "p2p"}
@@ -79,6 +80,9 @@ func (o Options) Clean() Options {
 	o.Sort, o.Lang, o.Res = known(o.Sort, allSort), known(o.Lang, allLang), known(o.Res, AllRes)
 	if o.ListRows = known(o.ListRows, ListRowIDs); len(o.ListRows) == 0 {
 		o.ListRows = []string{"best"}
+	}
+	if o.ListAge != "12" && o.ListAge != "15" {
+		o.ListAge = ""
 	}
 	o.Catalogs, o.CatalogsHidden = known(o.Catalogs, catalogIDs()), known(o.CatalogsHidden, catalogIDs())
 	if o.CatalogHours != 6 && o.CatalogHours != 12 {

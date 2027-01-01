@@ -4,6 +4,7 @@ package catalog
 // none of those has the pictures from the file beside the list.
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strconv"
@@ -49,6 +50,40 @@ type tmdbFilm struct {
 			Language string `json:"iso_639_1"`
 		} `json:"logos"`
 	} `json:"images"`
+	Releases struct {
+		Results []releases `json:"results"`
+	} `json:"release_dates"`
+}
+
+type releases struct {
+	Country string `json:"iso_3166_1"`
+	Dates   []struct {
+		Certification string `json:"certification"`
+	} `json:"release_dates"`
+}
+
+// ageRating is the Slovak rating, else the Czech one, written one way: "U" or "12+". TMDB's other countries
+// rate by other scales, and what is not an age ("Yes", "PG-13") is a mistake there.
+func ageRating(all []releases) string {
+	for _, country := range []string{"SK", "CZ"} {
+		for _, r := range all {
+			if r.Country != country {
+				continue
+			}
+			for _, d := range r.Dates {
+				if d.Certification == "U" {
+					return "U"
+				}
+				if age, err := strconv.Atoi(strings.TrimSuffix(d.Certification, "+")); err == nil {
+					if age == 0 {
+						return "U"
+					}
+					return strconv.Itoa(age) + "+"
+				}
+			}
+		}
+	}
+	return ""
 }
 
 // find looks up a film of the list by "tmdb:<number>" or by its IMDb number.
@@ -78,6 +113,7 @@ func (l *Lists) Film(ctx context.Context, key, id, page, item string) (m titles.
 		return x.meta, true, true
 	}
 	m = l.entry(f)
+	age := l.more[f.ID].Age
 	l.mu.Unlock()
 	m.ID = item // the number it was asked under, the streams are asked with it
 	language := "sk-SK"
@@ -85,7 +121,7 @@ func (l *Lists) Film(ctx context.Context, key, id, page, item string) (m titles.
 		language = "en-US"
 	}
 	var d tmdbFilm
-	if err := l.Titles.Keyed.TMDB(ctx, key, "movie/"+strconv.Itoa(f.ID), &d, "language", language, "append_to_response", "credits,images", "include_image_language", "sk,cs,en,null"); err != nil {
+	if err := l.Titles.Keyed.TMDB(ctx, key, "movie/"+strconv.Itoa(f.ID), &d, "language", language, "append_to_response", "credits,images,release_dates", "include_image_language", "sk,cs,en,null"); err != nil {
 		return m, true, false
 	}
 	m.Description = text.First(d.Overview, f.Overview)
@@ -99,7 +135,7 @@ func (l *Lists) Film(ctx context.Context, key, id, page, item string) (m titles.
 		return out
 	}
 	m.Genres, m.Country = names(d.Genres), strings.Join(names(d.Countries), ", ")
-	extras := &titles.Extras{}
+	extras := &titles.Extras{Certification: cmp.Or(age, ageRating(d.Releases.Results))}
 	photo := func(path string) string {
 		if path == "" {
 			return ""
@@ -157,6 +193,13 @@ func (l *Lists) Better(ctx context.Context, key, id, page string, known *titles.
 	}
 	if m.Extras != nil && len(m.Cast) > 0 {
 		known.Cast, known.Extras = m.Cast, m.Extras
+	} else if m.Extras != nil && m.Extras.Certification != "" {
+		extras := titles.Extras{} // what is known is shared, so it is copied
+		if known.Extras != nil {
+			extras = *known.Extras
+		}
+		extras.Certification = m.Extras.Certification
+		known.Extras = &extras
 	}
 }
 

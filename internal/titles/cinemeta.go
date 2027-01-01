@@ -45,11 +45,13 @@ type Video struct {
 	Overview string `json:"overview,omitempty"`
 }
 
-// Extras are the people with their photos, which Nuvio shows and Stremio passes over.
+// Extras are the people with their photos and the age rating, which Nuvio shows and Stremio passes over.
 type Extras struct {
 	Cast      []Person `json:"cast,omitempty"`
 	Directors []Person `json:"directors,omitempty"`
 	Writers   []Person `json:"writers,omitempty"`
+
+	Certification string `json:"certification,omitempty"` // the age rating
 }
 
 type Person struct {

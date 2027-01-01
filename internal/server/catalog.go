@@ -77,7 +77,7 @@ func (a *app) catalogRoute(w http.ResponseWriter, r *http.Request) {
 		if row >= 0 {
 			sorted = settings.ListSorts[set.Page][row]
 		}
-		metas, done := a.lists.List(ctx, set.TMDB, c.TMDB, set.Page, sorted, skip)
+		metas, done := a.lists.List(ctx, set.TMDB, c.TMDB, set.Page, sorted, set.ListAge, skip)
 		answer(w, done, "metas", metas)
 		return
 	}

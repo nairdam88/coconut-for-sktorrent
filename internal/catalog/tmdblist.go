@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -20,7 +21,7 @@ import (
 
 const (
 	listPage  = 100
-	listSaved = 2               // goes up when more of a film is kept, so a saved copy is read again
+	listSaved = 3               // goes up when more of a film is kept, so a saved copy is read again
 	listRetry = 5 * time.Minute // after a failed read
 	listAtOne = 6               // requests at once
 )
@@ -55,17 +56,19 @@ type Lists struct {
 	imdb  map[int]string       // "" is a film without a number
 	more  map[int]pictures     // what TMDB lacks, from the file beside the list
 	full  map[string]filmPage  // pages of single films, by page language and number
+	ages  map[int]string       // TMDB's age rating, "" is a film without one
 	file  string
 }
 
 func NewLists(t *titles.Finder) *Lists {
-	return &Lists{Titles: t, Hours: 24 * time.Hour, lists: map[string]*listCopy{}, imdb: map[int]string{}, more: map[int]pictures{}, full: map[string]filmPage{}}
+	return &Lists{Titles: t, Hours: 24 * time.Hour, lists: map[string]*listCopy{}, imdb: map[int]string{}, more: map[int]pictures{}, full: map[string]filmPage{}, ages: map[int]string{}}
 }
 
 type savedLists struct {
 	Version int                  `json:"version"`
 	IMDb    map[int]string       `json:"imdb"`
 	More    map[int]pictures     `json:"pictures"`
+	Ages    map[int]string       `json:"ages"`
 	Lists   map[string]savedList `json:"lists"`
 }
 
@@ -85,6 +88,9 @@ func (l *Lists) Read(file string) {
 	for id, n := range saved.IMDb {
 		l.imdb[id] = n
 	}
+	for id, a := range saved.Ages {
+		l.ages[id] = a
+	}
 	for id, p := range saved.More {
 		l.more[id] = p
 	}
@@ -99,7 +105,7 @@ func (l *Lists) Read(file string) {
 func (l *Lists) write() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	saved := savedLists{Version: listSaved, IMDb: l.imdb, More: l.more, Lists: map[string]savedList{}}
+	saved := savedLists{Version: listSaved, IMDb: l.imdb, More: l.more, Ages: l.ages, Lists: map[string]savedList{}}
 	for key, c := range l.lists {
 		if c.films != nil {
 			saved.Lists[key] = savedList{c.read, c.films}
@@ -160,8 +166,21 @@ func (l *Lists) entry(f listFilm) titles.Meta {
 	return m
 }
 
-// List is one page of the sorted list. It is false when the list could not be read yet.
-func (l *Lists) List(ctx context.Context, key, id, page, sorted string, skip int) ([]titles.Meta, bool) {
+// allowed tells whether a film may be shown with this limit: rated at most that, or without a rating (about half of the
+// films, the user wants them kept). l.mu is held.
+func (l *Lists) allowed(film int, limit string) bool {
+	rating := cmp.Or(l.more[film].Age, l.ages[film])
+	if rating == "" || rating == "U" {
+		return true
+	}
+	age, err := strconv.Atoi(strings.TrimSuffix(rating, "+"))
+	most, _ := strconv.Atoi(limit)
+	return err == nil && age <= most
+}
+
+// List is one page of the sorted list, with a limit without the films rated for older ones. It is false when the list could
+// not be read yet, or the ratings a limit needs are still coming.
+func (l *Lists) List(ctx context.Context, key, id, page, sorted, limit string, skip int) ([]titles.Meta, bool) {
 	films := l.films(ctx, key, id, page)
 	out := []titles.Meta{}
 	if films == nil {
@@ -170,10 +189,19 @@ func (l *Lists) List(ctx context.Context, key, id, page, sorted string, skip int
 	films = sortList(films, slices.Index(settings.ListSorts[page], sorted))
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	done := true
+	if limit != "" {
+		films = slices.DeleteFunc(films, func(f listFilm) bool { // films is sortList's own copy
+			if _, known := l.ages[f.ID]; !known {
+				done = false
+			}
+			return !l.allowed(f.ID, limit)
+		})
+	}
 	for _, f := range films[min(skip, len(films)):min(skip+listPage, len(films))] {
 		out = append(out, l.entry(f))
 	}
-	return out, true
+	return out, done
 }
 
 // sortList returns a sorted copy; how is the place in settings.ListSorts, anything else is "best".
@@ -212,12 +240,13 @@ func sortList(films []listFilm, how int) []listFilm {
 	return out
 }
 
-// The script that keeps the list also collects from ČSFD the pictures TMDB lacks.
+// The script that keeps the list also collects from ČSFD the pictures TMDB lacks, and the age ratings.
 var pictureFiles = map[string]string{"8744430": "https://raw.githubusercontent.com/nairdam88/coconut-for-sktorrent/data/czsk.json"}
 
 type pictures struct {
 	Poster     string `json:"poster,omitempty"`
 	Background string `json:"background,omitempty"`
+	Age        string `json:"age,omitempty"` // "U" or "12+"
 }
 
 // pictures reads that file. Without it the old pictures stay.
@@ -237,7 +266,7 @@ func (l *Lists) pictures(ctx context.Context, id string) {
 	l.more = file.Films
 }
 
-// read gets the whole list, then the IMDb numbers that are not known yet. It lives longer than a request.
+// read gets the whole list, then the IMDb numbers and age ratings that are not known yet. It lives longer than a request.
 func (l *Lists) read(c *listCopy, key, id, page string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
@@ -274,7 +303,8 @@ func (l *Lists) read(c *listCopy, key, id, page string) {
 	c.films = films
 	var missing []int
 	for _, f := range films {
-		if _, ok := l.imdb[f.ID]; !ok {
+		_, number := l.imdb[f.ID]
+		if _, rated := l.ages[f.ID]; !number || !rated {
 			missing = append(missing, f.ID)
 		}
 	}
@@ -286,11 +316,15 @@ func (l *Lists) read(c *listCopy, key, id, page string) {
 	}
 	each(len(missing), func(i int) {
 		var d struct {
-			IMDb string `json:"imdb_id"`
+			IMDb     string `json:"imdb_id"`
+			Releases struct {
+				Results []releases `json:"results"`
+			} `json:"release_dates"`
 		}
-		if l.Titles.Keyed.TMDB(ctx, key, "movie/"+strconv.Itoa(missing[i]), &d) == nil {
+		if l.Titles.Keyed.TMDB(ctx, key, "movie/"+strconv.Itoa(missing[i]), &d, "append_to_response", "release_dates") == nil {
 			l.mu.Lock()
 			l.imdb[missing[i]] = d.IMDb
+			l.ages[missing[i]] = ageRating(d.Releases.Results)
 			l.mu.Unlock()
 		}
 	})

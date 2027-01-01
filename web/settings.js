@@ -11,7 +11,7 @@ const texts = {
     res: { "2160p": "4K", "1080p": "1080p", "720p": "720p", sd: "SD a neuvedené" },
     why: { words: "zakázané slovo", lang: "jazyk", res: "rozlíšenie", size: "veľkosť", seeds: "málo seederov", ready: "nie je cached", perres: "nad počet v rozlíšení", most: "nad počet" }, nothing: "Nič by sa neukázalo.",
     catalogs: { skt_movies_trending: ["Populárne filmy", "Práve teraz ich zdieľa najviac ľudí."], skt_movies_new: ["Nové filmy", "Naposledy pridané."], skt_movies_popular: ["Najsťahovanejšie filmy", "Najviac stiahnutí za celý čas."], skt_series_trending: ["Populárne seriály", "Práve teraz ich zdieľa najviac ľudí."], skt_series_new: ["Nové seriály", "Naposledy pridané."], skt_series_popular: ["Najsťahovanejšie seriály", "Najviac stiahnutí za celý čas."], skt_docs_trending: ["Populárne dokumenty", "Práve teraz ich zdieľa najviac ľudí."], skt_docs: ["Nové dokumenty", "Naposledy pridané."], skt_docs_popular: ["Najsťahovanejšie dokumenty", "Najviac stiahnutí za celý čas."], skt_kids: ["Rozprávky", "Práve teraz ich zdieľa najviac ľudí."], skt_kids_series: ["Detské seriály", "Animované, naposledy pridané."], skt_sport: ["Šport", "Naposledy pridaný."], tmdb_czsk: ["CZ/SK filmy", "České a slovenské filmy zo zoznamu na TMDB, dajú sa zoradiť. Potrebuje kľúč TMDB."] },
-    listRowsLabel: "Riadky na úvode", listRows: { best: "Najlepšie", new: "Najnovšie", old: "Najstaršie", votes: "Najviac hlasov", popular: "Populárne" },
+    listRowsLabel: "Riadky na úvode", listAgeLabel: "Vekové obmedzenie", listAge: { "": "všetky filmy", 12: "najviac 12+", 15: "najviac 15+" }, listAgeHint: "Filmy bez známeho veku sa ukážu aj pri obmedzení. Platí pre tento zoznam, nie pre vyhľadávanie.", listRows: { best: "Najlepšie", new: "Najnovšie", old: "Najstaršie", votes: "Najviac hlasov", popular: "Populárne" },
     listRowsHint: { best: "Najlepšie hodnotené na TMDB. Počíta sa aj počet hlasov, takže film s pár hlasmi sa nedostane hore.", new: "Od najnovšej premiéry. Filmy bez dátumu sú na konci.", old: "Od najstaršej premiéry. Filmy bez dátumu sú na konci.", votes: "Filmy, ktoré na TMDB hodnotilo najviac ľudí.", popular: "O tieto filmy je na TMDB práve teraz najväčší záujem." },
     service: { torbox: ["TorBox", "TorBox torrenty stiahne a prehrá za teba. Je to platená služba. Odporúčame ho, lebo spoľahlivo ukáže, čo je už pripravené (cached) a prehrá sa hneď.", "odporúčané"], realdebrid: ["Real-Debrid", "Real-Debrid torrenty stiahne a prehrá za teba. Je to platená služba."], p2p: ["P2P", "Bez platenej služby. Stremio sťahuje priamo od ľudí a tí vidia tvoju IP adresu."] },
     hours: (n) => `Každých ${n} hodín`, home: "Úvod a Discover", discover: "Len Discover",
@@ -32,7 +32,7 @@ const texts = {
     res: { "2160p": "4K", "1080p": "1080p", "720p": "720p", sd: "SD and unknown" },
     why: { words: "blocked word", lang: "language", res: "resolution", size: "size", seeds: "few seeders", ready: "not cached", perres: "over the limit of its resolution", most: "over the limit" }, nothing: "Nothing would be shown.",
     catalogs: { skt_movies_trending: ["Popular films", "Shared by the most people right now."], skt_movies_new: ["New films", "Added most recently."], skt_movies_popular: ["Most downloaded films", "Most downloads of all time."], skt_series_trending: ["Popular shows", "Shared by the most people right now."], skt_series_new: ["New shows", "Added most recently."], skt_series_popular: ["Most downloaded shows", "Most downloads of all time."], skt_docs_trending: ["Popular documentaries", "Shared by the most people right now."], skt_docs: ["New documentaries", "Added most recently."], skt_docs_popular: ["Most downloaded documentaries", "Most downloads of all time."], skt_kids: ["Fairy tales", "Shared by the most people right now."], skt_kids_series: ["Kids' shows", "Animated, added most recently."], skt_sport: ["Sport", "Added most recently."], tmdb_czsk: ["CZ/SK films", "Czech and Slovak films from a list on TMDB, you can sort them. Needs the TMDB key."] },
-    listRowsLabel: "Rows on the home page", listRows: { best: "Best", new: "Newest", old: "Oldest", votes: "Most votes", popular: "Popular" },
+    listRowsLabel: "Rows on the home page", listAgeLabel: "Age limit", listAge: { "": "all films", 12: "up to 12+", 15: "up to 15+" }, listAgeHint: "Films of unknown age are shown also with a limit. It holds for this list, not for the search.", listRows: { best: "Best", new: "Newest", old: "Oldest", votes: "Most votes", popular: "Popular" },
     listRowsHint: { best: "Best rated on TMDB. The number of votes counts too, so a film with only a few does not get to the top.", new: "By release date, newest first. Films without a date are at the end.", old: "By release date, oldest first. Films without a date are at the end.", votes: "The films most people have rated on TMDB.", popular: "The films with the most interest on TMDB right now." },
     service: { torbox: ["TorBox", "TorBox downloads the torrents and plays them for you. It is a paid service. Recommended, because it reliably shows what is ready (cached) and plays at once.", "recommended"], realdebrid: ["Real-Debrid", "Real-Debrid downloads the torrents and plays them for you. It is a paid service."], p2p: ["P2P", "No paid service. Stremio downloads straight from people and they see your IP address."] },
     hours: (n) => `Every ${n} hours`, home: "Home and Discover", discover: "Only Discover",
@@ -88,10 +88,11 @@ function needKey() {
   }
 }
 
-// The rows of the TMDB list are chosen only while it is on and on the home page.
+// The rows of the TMDB list are chosen only while it is on and on the home page, the age limit while it is on.
 function showRows() {
   const box = document.querySelector('#catalogs li[data-id="tmdb_czsk"] input[type=checkbox]');
   if (box && $("listRowsBox")) $("listRowsBox").hidden = !box.checked || options.catalogsHidden.includes("tmdb_czsk");
+  if (box && $("listAgeBox")) $("listAgeBox").hidden = !box.checked;
 }
 
 function steps() {
@@ -169,6 +170,10 @@ function drawOrder(key) {
   if (item) {
     item.append(el("div", { id: "listRowsBox" }, el("p", { textContent: t().listRowsLabel }), el("div", { id: "listRows", className: "chips" })));
     drawChips("listRows");
+    const age = el("select", { id: "listAge", onchange: () => { options.listAge = age.value; touch(); } },
+      ...["", "12", "15"].map((v) => el("option", { value: v, textContent: t().listAge[v] })));
+    age.value = options.listAge || "";
+    item.append(el("div", { id: "listAgeBox" }, el("p", { textContent: t().listAgeLabel }), age, el("p", { textContent: t().listAgeHint })));
     showRows();
   }
 }

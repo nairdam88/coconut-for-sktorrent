@@ -56,9 +56,20 @@ func TestTMDBList(t *testing.T) {
 	testkit.Want(t, []any{full["id"], full["description"], full["runtime"], full["genres"], full["director"]}, "[tt2 O filme 89 min [Komédia] [Režisér]]")
 	testkit.Want(t, []any{full["background"], full["logo"]}, "[https://image.tmdb.org/t/p/w1280/wide.jpg https://image.tmdb.org/t/p/w500/cs.png]")
 	testkit.Want(t, each(full["app_extras"].(map[string]any)["cast"], "photo"), "[https://image.tmdb.org/t/p/w185/h.jpg]")
+	testkit.Want(t, full["app_extras"].(map[string]any)["certification"], "12+")                                      // the Slovak rating first
 	testkit.Want(t, x.json(on + "/meta/movie/tmdb:1.json")["meta"].(map[string]any)["background"], "https://p/1.jpg") // TMDB has no page: what the list knows
 	testkit.Want(t, x.json(on + "/meta/movie/tt999.json")["meta"], "<nil>")
 	testkit.Want(t, x.json(on + "/meta/series/tt2.json")["meta"], "<nil>")
+
+	// With an age limit the films rated for older ones are left out: ČSFD's rating from the file counts first,
+	// else TMDB's. Unrated ones stay, as film 3.
+	limit := func(age string) []any {
+		x.send(`{"token":"` + on[len("/u/"):] + `","options":{"page":"sk","catalogs":["tmdb_czsk"],"listAge":"` + age + `"}}`)
+		return names("")
+	}
+	testkit.Want(t, limit("12"), "[Obľúbený Priemer]")
+	testkit.Want(t, limit("15"), "[Obľúbený Jeden hlas Priemer]")
+	testkit.Want(t, len(limit("nonsense")), 3)
 
 	// A row at home for every chosen sort; without "best" the main list stays in Discover only.
 	_, out = x.send(`{"token":"` + on[len("/u/"):] + `","options":{"page":"sk","catalogs":["tmdb_czsk"],"listRows":["new","votes","nonsense"]}}`)
